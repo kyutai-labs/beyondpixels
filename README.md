@@ -31,7 +31,7 @@ frozen-DINOv3 video codec.
 
 - **[VWM](https://huggingface.co/kyutai/VWM)** (video world model): The pixels-only baseline.
 - **[SCWM](https://huggingface.co/kyutai/SCWM)** (state-centric): A small **transition model** predicts how the game state evolves under the player's actions, and a **neural renderer** turns each state into a frame.
-- **[DSWM](https://huggingface.co/kyutai/DSWM)** (dual-stream): A signle that model generates video and state as two streams that exchange information through cross-attention. Importantly, each stream has its own noise level, so the same model can generate both streams, render a video from given states, or read the states from a given video.
+- **[DSWM](https://huggingface.co/kyutai/DSWM)** (dual-stream): A single model generates video and state as two streams that exchange information through cross-attention. Importantly, each stream has its own noise level, so the same model can generate both streams, render a video from given states, or read the states from a given video.
 
 <p align="center"><img src="docs/assets/dswm_diagram.png" width="720" alt="Dual-stream world model: a video stream and a state stream joined by mutual cross-attention"></p>
 
@@ -54,7 +54,7 @@ generation, the SCWM keeps the same quality from 31M parameters up, while the VW
 
 <sub>Released checkpoints; 240 held-out test windows, 4 s prompt and 12 s generated, mean ± std
 over 3 sampling seeds. The paper's Table 1 pools three VWM training runs (10.35 ± 0.25 /
-102.7 ± 5.8); The released VWM weights corresponds to one of these runs.</sub>
+102.7 ± 5.8); the released VWM weights correspond to one of these runs.</sub>
 
 **New actions from synthetic data.** RoLeSynth adds two abilities that the base game does not have, by generating synthetic trajectories:
 MAGNET pulls the ball towards the car, and HOVER keeps the car flying. A world model trained on
@@ -63,7 +63,7 @@ the new keys:
 
 <p align="center"><img src="docs/assets/magnet.gif" width="640" alt="The player holds MAGNET and the ball is pulled towards their car"></p>
 
-**A second game.** We also conduct our analysis on ViZDoom. Here we display  the real game and the outputs of VWM,
+**A second game.** We also conduct our analysis on ViZDoom. Here we display the real game and the outputs of VWM,
 SCWM and DSWM.
 
 <p align="center"><img src="docs/assets/vizdoom_models.gif" width="384" alt="ViZDoom: real game, VWM, SCWM and DSWM from the same start"></p>
@@ -112,9 +112,9 @@ uv run python -m rlsynth gen out/ --game-profile all_normal --n 10   # 10 simula
 
 - [REPRODUCE.md](REPRODUCE.md): every table and figure mapped to its training and evaluation
   sweeps, the released checkpoint keys, the evaluation protocol and the environment variables.
-- [docs/data.md](docs/data.md): Instruction for downloading and converting [Rocket Science](https://huggingface.co/datasets/kyutai/rocket-science) (the dataset we train on), generating RoLeSynth,
-  and regenerating the ViZDoom data. The ViZDoom videos we use are not distributed but the policies that
-  generate can be found in the directory `vizdoom_ego_policies/` of [kyutai/RoLeSynth](https://huggingface.co/datasets/kyutai/RoLeSynth), such that they can be regenerated with VizDoom.
+- [docs/data.md](docs/data.md): Instructions for downloading and converting [Rocket Science](https://huggingface.co/datasets/kyutai/rocket-science) (the dataset we train on), generating RoLeSynth,
+  and regenerating the ViZDoom data. The ViZDoom videos are not distributed: the actions and game states are in the
+  `vizdoom/` subset of [kyutai/RoLeSynth](https://huggingface.co/datasets/kyutai/RoLeSynth), and the policies that generated them in `vizdoom_ego_policies/`, so the videos can be regenerated with ViZDoom.
 - [docs/rl_imagination.md](docs/rl_imagination.md): Information about our RL setup for training agents inside the state-centric world models.
 
 The code lives in `packages/` (`codec`; `world_model` for the VWM; `physical_world_model` and
@@ -129,7 +129,7 @@ The code lives in `packages/` (`codec`; `world_model` for the VWM; `physical_wor
   the public dataset [Rocket Science](https://huggingface.co/datasets/kyutai/rocket-science), which was released
   with Epic Games' permission. Commercial use of Rocket League content requires separate
   permission from Epic Games.
-- **DINOv3**: Not shipped, can be downloaded separately under Meta's DINOv3 license.
+- **DINOv3**: Not shipped, can be downloaded separately under Meta's DINOv3 license. Built with DINOv3.
 - **Freedoom**: ViZDoom frames are rendered with [Freedoom](https://freedoom.github.io/) assets
   (BSD-3-Clause, [notice](vizdoom_data/FREEDOOM_COPYING.txt)).
 
