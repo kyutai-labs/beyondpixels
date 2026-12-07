@@ -1,0 +1,2505 @@
+{
+  "_comment": [
+    "The shipped game-behaviour profiles. THREE layers live here:",
+    "  param_spec      -- every knob that shapes how a player behaves: default, range, units, doc.",
+    "                     This is the ONLY place a behaviour number is allowed to live. Python holds",
+    "                     the loader and the reads (car.p['knob']), never a value.",
+    "  player_profiles -- one player's behaviour: a base behaviour + temperament + param overrides.",
+    "  game_profiles   -- a roster of player profiles: a *game* archetype, e.g. one normal player",
+    "                     against three ball-chasers.",
+    "Physics is NOT here. That is the world_profile (gravity, restitution, speed histograms), which",
+    "is fitted from data and carries provenance. Behaviour params are asserted design knobs: no",
+    "amount of 4-second gameplay clips can measure multi-minute strategy.",
+    "Every param_spec default equals the value that was hardcoded in sim/behaviors/builtin.py, so a",
+    "player profile that declares no params is bit-identical to the pre-refactor engine."
+  ],
+  "param_spec": {
+    "rotation_prob_base": {
+      "default": 0.1,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "rotation",
+      "doc": "Probability a non-closest teammate rotates back to support, before the discipline gain is added. With rotation_prob_discipline_gain 0 this alone controls rotation; both at 0 means pure pack ball-chasing (no rotation concept at all).",
+      "legacy": "the +0.1 in builtin.py's 0.85*discipline + 0.1"
+    },
+    "rotation_prob_discipline_gain": {
+      "default": 0.85,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "rotation",
+      "doc": "How much of the rotation probability is scaled by the car's discipline temperament.",
+      "legacy": "the 0.85 in 0.85*discipline + 0.1"
+    },
+    "rotation_commit_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        10.0
+      ],
+      "units": "s",
+      "group": "rotation",
+      "doc": "Hold a rotate-or-challenge decision this long instead of re-rolling every tick. 0 reproduces the legacy per-tick coin flip, which lets a car flip target 20x/s."
+    },
+    "support_ball_x_frac": {
+      "default": 0.35,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "rotation",
+      "doc": "Support point x = ball.x * this. Lower keeps the supporting car more central."
+    },
+    "support_goal_y_frac": {
+      "default": 0.55,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "rotation",
+      "doc": "Support point y weight on the car's own goal line. Higher sits deeper in defence."
+    },
+    "support_ball_y_frac": {
+      "default": 0.45,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "rotation",
+      "doc": "Support point y weight on the ball. Higher shadows the ball more closely."
+    },
+    "support_speed_gain": {
+      "default": 1.5,
+      "range": [
+        0.0,
+        10.0
+      ],
+      "group": "rotation",
+      "doc": "Approach speed toward the support point, per uu of remaining distance."
+    },
+    "support_speed_cap": {
+      "default": 2199.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "rotation",
+      "doc": "Cap on the support approach speed."
+    },
+    "low_boost_threshold": {
+      "default": 0.35,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "boost",
+      "doc": "Below this boost fraction a car that is not closest to the ball detours to a pad instead of chasing on empty."
+    },
+    "pad_detour_enabled": {
+      "default": true,
+      "group": "boost",
+      "doc": "Whether the low-boost pad detour happens at all. False models a player who never collects boost deliberately."
+    },
+    "pad_pickup_reach_uu": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        12000.0
+      ],
+      "units": "uu",
+      "group": "boost",
+      "doc": "Minimum length of the line searched for on-the-way pads, even when the current target is nearer. 0 is the old rule -- only pads SHORT of the target count -- which is why a car chasing a nearby ball collects nothing and lives on empty. Raising it is the only player-side lever on boost THROUGHPUT: no boost-usage knob can press a key the tank cannot pay for."
+    },
+    "low_boost_want_mult": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        8.0
+      ],
+      "group": "boost",
+      "doc": "Multiplier on every boost probability once the tank is under low_boost_threshold. Above 1 the car dumps its last drops, which is what the recorded bots do (P(boost | tank < 25%) = 0.28); below 1 it hoards. 1.0 is the old behaviour. Exists because the conserve-on-empty rule lived in the controller -- the pad detour and the aerial gate both hand back want_boost=False down there -- so no range on an existing knob could reach it, and widening low_boost_threshold in the zoo made the measured hoarding WORSE (0.118 -> 0.064)."
+    },
+    "pad_detour_boost_rate": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "boost",
+      "doc": "Per-tick probability of boosting while driving a deliberate low-boost pad detour, scaled by boost_greed and low_boost_want_mult. 0 is the old hard False: a car on fumes crawled to the pad. A real player sprints there on the fumes."
+    },
+    "boost_want_min_dist": {
+      "default": 700.0,
+      "range": [
+        0.0,
+        12000.0
+      ],
+      "units": "uu",
+      "group": "boost",
+      "doc": "Only consider boosting toward the ball when further away than this."
+    },
+    "boost_want_rate": {
+      "default": 0.35,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "boost",
+      "doc": "Per-tick probability of boosting when far from the ball, scaled by the boost_greed temperament. Raise for a boost-wasting player."
+    },
+    "chase_lead_s": {
+      "default": 0.15,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "units": "s",
+      "group": "chase",
+      "doc": "How far ahead of the ball's current position to aim, along its velocity. 0 chases where the ball is now (a beginner tell)."
+    },
+    "chase_speed_base": {
+      "default": 0.6,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "chase",
+      "doc": "Fraction of the profile-sampled speed used when aggression is 0."
+    },
+    "chase_speed_aggression_gain": {
+      "default": 0.5,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "chase",
+      "doc": "Extra fraction of the profile-sampled speed added, scaled by aggression."
+    },
+    "ball_interest": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "chase",
+      "doc": "Probability the car engages with the ball at all. 0 drives to hold_point instead and ignores the ball entirely; schedule this to build 'holds back at first, then plays normally'. Re-rolled every decision_commit_s, not per tick."
+    },
+    "hold_point": {
+      "default": [
+        0.0,
+        0.75
+      ],
+      "group": "chase",
+      "doc": "Where to sit when not interested in the ball, as [x_frac, y_frac] of the car's own half. Mirrored per team, so [0, 0.75] is 'three-quarters of the way back toward my own goal, centred'."
+    },
+    "decision_commit_s": {
+      "default": 2.0,
+      "range": [
+        0.0,
+        60.0
+      ],
+      "units": "s",
+      "group": "chase",
+      "doc": "How long a ball_interest decision is held before re-rolling. Prevents 20 Hz twitching between two targets."
+    },
+    "jump_reach_ball_z": {
+      "default": 400.0,
+      "range": [
+        0.0,
+        2044.0
+      ],
+      "units": "uu",
+      "group": "airborne",
+      "doc": "Above this ball height a grounded car gives up on the current ball xy and drives to the predicted landing spot instead."
+    },
+    "landing_goal_side_offset": {
+      "default": 250.0,
+      "range": [
+        0.0,
+        2000.0
+      ],
+      "units": "uu",
+      "group": "airborne",
+      "doc": "Wait this far goal-side of the ball's landing point rather than directly under it."
+    },
+    "landing_speed_gain": {
+      "default": 2.0,
+      "range": [
+        0.0,
+        10.0
+      ],
+      "group": "airborne",
+      "doc": "Approach speed toward the landing spot, per uu of remaining distance."
+    },
+    "landing_speed_cap": {
+      "default": 2199.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "airborne",
+      "doc": "Cap on the landing-spot approach speed."
+    },
+    "landing_boost_min_dist": {
+      "default": 900.0,
+      "range": [
+        0.0,
+        12000.0
+      ],
+      "units": "uu",
+      "group": "airborne",
+      "doc": "Boost toward the landing spot only when further away than this."
+    },
+    "jump_ground_ball_z": {
+      "default": 130.0,
+      "range": [
+        0.0,
+        2044.0
+      ],
+      "units": "uu",
+      "group": "jump",
+      "doc": "Below this ball height no jump is attempted -- it is a ground ball."
+    },
+    "jump_lead_s": {
+      "default": 0.4,
+      "range": [
+        0.0,
+        3.0
+      ],
+      "units": "s",
+      "group": "jump",
+      "doc": "A jump reaches its useful apex about this long after takeoff; the ball is predicted this far ahead to decide whether to jump."
+    },
+    "jump_lead_jitter_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "units": "s",
+      "group": "jump",
+      "doc": "Per-car systematic timing bias on jump_lead_s, drawn once at spawn in +/- this range. A player who is consistently early or late."
+    },
+    "mistime_jump_prob": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "jump",
+      "doc": "Probability an individual jump decision is additionally mistimed by mistime_jump_offset_s."
+    },
+    "mistime_jump_offset_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "units": "s",
+      "group": "jump",
+      "doc": "Size of the per-jump mistiming, applied with a random sign."
+    },
+    "jump_apex_z": {
+      "default": 430.0,
+      "range": [
+        0.0,
+        2044.0
+      ],
+      "units": "uu",
+      "group": "jump",
+      "doc": "Predicted ball height must be under this for a jump touch to be possible."
+    },
+    "jump_xy_tolerance": {
+      "default": 240.0,
+      "range": [
+        0.0,
+        3000.0
+      ],
+      "units": "uu",
+      "group": "jump",
+      "doc": "Predicted ball xy must be within this of the car -- a car cannot steer much mid-jump."
+    },
+    "dodge_min_jump_time_s": {
+      "default": 0.05,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "units": "s",
+      "group": "jump",
+      "doc": "Minimum time airborne before a second press becomes a dodge."
+    },
+    "dodge_min_vz": {
+      "default": 50.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "jump",
+      "doc": "Vertical velocity floor applied when dodging."
+    },
+    "aerial_enabled": {
+      "default": true,
+      "group": "aerial",
+      "doc": "Whether this player ever attempts a sustained boosted aerial. False keeps a beginner on the ground."
+    },
+    "aerial_entry_rate": {
+      "default": 0.05,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "aerial",
+      "doc": "Per-tick probability of committing to an aerial when the entry conditions hold, scaled by aggression."
+    },
+    "aerial_min_ball_z": {
+      "default": 300.0,
+      "range": [
+        0.0,
+        2044.0
+      ],
+      "units": "uu",
+      "group": "aerial",
+      "doc": "Ball must be at least this high to consider an aerial."
+    },
+    "aerial_max_range": {
+      "default": 3000.0,
+      "range": [
+        0.0,
+        12000.0
+      ],
+      "units": "uu",
+      "group": "aerial",
+      "doc": "Ball must be within this distance to consider an aerial."
+    },
+    "aerial_min_boost": {
+      "default": 0.25,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "aerial",
+      "doc": "Minimum boost fraction required to start an aerial."
+    },
+    "aerial_launch_vz": {
+      "default": 300.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "aerial",
+      "doc": "Initial upward velocity when entering an aerial."
+    },
+    "aerial_lookahead_s": {
+      "default": 0.6,
+      "range": [
+        0.0,
+        5.0
+      ],
+      "units": "s",
+      "group": "aerial",
+      "doc": "How far ahead the ball is predicted for the aerial intercept point."
+    },
+    "aerial_abort_dist": {
+      "default": 200.0,
+      "range": [
+        0.0,
+        3000.0
+      ],
+      "units": "uu",
+      "group": "aerial",
+      "doc": "Abort the aerial once this close to the ball."
+    },
+    "aerial_abort_ball_z": {
+      "default": 100.0,
+      "range": [
+        0.0,
+        2044.0
+      ],
+      "units": "uu",
+      "group": "aerial",
+      "doc": "Abort the aerial once the ball drops below this height."
+    },
+    "turn_rate_curve": {
+      "default": null,
+      "kind": "curve",
+      "group": "drive",
+      "x_units": "uu/s",
+      "y_units": "deg/s",
+      "doc": "Yaw rate a HELD steering key produces, as a function of ground speed, e.g. [[0,175],[800,125],[2300,55]] in deg/s. This used to be a post-hoc cap on a heading change the velocity step had already made; under the key-driven drive it IS the steering model, so null now means the shipped default curve rather than 'uncapped' -- 'uncapped' has no meaning for a rate. Keep the whole curve under about 190 deg/s: that is the corpus's p99 cornering rate, and the action probe reads a 1 s heading change WRAPPED into (-pi, pi], so a faster car reports the wrong sign."
+    },
+    "misaligned_speed_frac": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "drive",
+      "doc": "Speed asked for when the target is perpendicular to the current heading, as a fraction of the normal target. Below 1 the car lifts off the throttle to turn tighter. Under the key-driven drive it cuts the speed the THROTTLE KEY is judged against, which is where a driver's foot is, and it is the only thing that decorrelates throttle from turning."
+    },
+    "steer_deadzone_deg": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        90.0
+      ],
+      "units": "deg",
+      "group": "steer",
+      "doc": "Heading error the car will tolerate before it steers at all. 0 is the legacy controller, which re-solves for the exact target heading 20x/s and therefore saws across zero error -- measured as turn_flip_hz 2.7 against the recorded corpus's 0.95. While inside the deadzone the car drives along its current heading, so no turn is invented, only suppressed."
+    },
+    "steer_release_deg": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        90.0
+      ],
+      "units": "deg",
+      "group": "steer",
+      "doc": "Heading error at which a held steering key is RELEASED. The hold length is then min(drawn dwell, corner), because the corpus's long steering holds are long corners and not long straights; key_hold_scale is the knob that puts the realized mean back."
+    },
+    "steer_min_hold_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        5.0
+      ],
+      "units": "s",
+      "group": "steer",
+      "doc": "Minimum time a steer-or-hold decision stands before it may be re-taken -- the dwell time of the Schmitt trigger, and the same idiom as decision_commit_s and rotation_commit_s. This alone caps the dither rate at 1/(2*hold)."
+    },
+    "speed_deadband_uu_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "drive",
+      "doc": "Speed error the car will not bother correcting: inside it the throttle channel asks for nothing and the car coasts. Under the key-driven drive this sets how often W is pressed at all, so it trades directly against the corpus's 66.5% throttle press rate."
+    },
+    "cruise_floor_uu_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "drive",
+      "doc": "Floor on every speed the car asks for (engine v7). 0 is v6's driver, who eases to a stop on a support or hold spot; the recorded bots keep rolling (idle on 1.8% of live frames)."
+    },
+    "coast_rate_per_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        5.0
+      ],
+      "units": "1/s",
+      "group": "drive",
+      "doc": "Rate of deliberately lifting off the throttle and rolling. Longer and more visible than the speed deadband: during a coast the car asks for exactly its current speed and drops boost, so it records neither a throttle nor a boost key. Gated on the rate, so a profile that leaves it alone draws nothing."
+    },
+    "coast_duration_s": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        10.0
+      ],
+      "units": "s",
+      "group": "drive",
+      "doc": "How long one deliberate coast lasts."
+    },
+    "aim_error_deg": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        90.0
+      ],
+      "units": "deg",
+      "group": "skill",
+      "doc": "Standard deviation of a time-correlated aiming error on the target heading. Persists for aim_error_tau_s, so it causes real misses rather than jitter."
+    },
+    "aim_error_tau_s": {
+      "default": 0.5,
+      "range": [
+        0.01,
+        10.0
+      ],
+      "units": "s",
+      "group": "skill",
+      "doc": "Correlation time of the aiming error. Short values average out over a tick and do nothing; ~0.5-1s makes the car commit to a wrong line."
+    },
+    "aim_bias_deg": {
+      "default": 0.0,
+      "range": [
+        -90.0,
+        90.0
+      ],
+      "units": "deg",
+      "group": "skill",
+      "doc": "Constant signed aiming bias: a player who consistently pulls one way. Signed rather than a magnitude-with-hidden-sign, so per-car variation is written explicitly as a `sample` block with a signed uniform, and the engine draws nothing behind your back."
+    },
+    "reaction_delay_ticks": {
+      "default": 0,
+      "range": [
+        0,
+        40
+      ],
+      "units": "ticks",
+      "group": "skill",
+      "doc": "Act on the world as it was this many ticks ago (1 tick = 0.05s). The car's own body state is never delayed -- only its perception of the ball and other cars."
+    },
+    "whiff_rate_per_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        20.0
+      ],
+      "units": "1/s",
+      "group": "skill",
+      "doc": "Rate of entering a whiff while near the ball. During a whiff the aim is thrown off by whiff_offset_deg, so the car drives past the ball instead of hitting it."
+    },
+    "whiff_range_uu": {
+      "default": 500.0,
+      "range": [
+        0.0,
+        5000.0
+      ],
+      "units": "uu",
+      "group": "skill",
+      "doc": "Only whiff when this close to the ball."
+    },
+    "whiff_duration_s": {
+      "default": 0.35,
+      "range": [
+        0.0,
+        5.0
+      ],
+      "units": "s",
+      "group": "skill",
+      "doc": "How long a whiff lasts."
+    },
+    "whiff_offset_deg": {
+      "default": 60.0,
+      "range": [
+        0.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "skill",
+      "doc": "Aim offset applied during a whiff, with a random sign."
+    },
+    "kickoff_commit_prob": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "kickoff",
+      "doc": "Probability this car goes for the ball at a kickoff. Below 1 it drives to kickoff_hold_point instead. The real bot data has 3.73 of 4 cars committing, so 1.0 with rotation disabled is the ground-truth-like setting."
+    },
+    "kickoff_hold_point": {
+      "default": [
+        0.0,
+        0.8
+      ],
+      "group": "kickoff",
+      "doc": "Where to sit during a kickoff when not committing, as [x_frac, y_frac] of the car's own half."
+    },
+    "chaos_turn_jitter_rad": {
+      "default": 1.6,
+      "range": [
+        0.0,
+        6.284
+      ],
+      "units": "rad",
+      "group": "chaotic",
+      "doc": "Per-tick random-walk step on the chaotic behaviour's heading."
+    },
+    "chaos_speed_lo": {
+      "default": 200.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "chaotic",
+      "doc": "Lower bound of the chaotic behaviour's requested speed."
+    },
+    "chaos_speed_hi": {
+      "default": 2300.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "chaotic",
+      "doc": "Upper bound of the chaotic behaviour's requested speed."
+    },
+    "chaos_boost_prob": {
+      "default": 0.5,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "chaotic",
+      "doc": "Per-tick probability the chaotic behaviour boosts."
+    },
+    "chaos_jump_prob": {
+      "default": 0.12,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "chaotic",
+      "doc": "Per-tick probability the chaotic behaviour jumps."
+    },
+    "derby_speed_lo": {
+      "default": 1800.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "derby",
+      "doc": "Lower bound of the derby behaviour's ramming speed."
+    },
+    "derby_speed_hi": {
+      "default": 2300.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "derby",
+      "doc": "Upper bound of the derby behaviour's ramming speed."
+    },
+    "derby_jump_dist": {
+      "default": 200.0,
+      "range": [
+        0.0,
+        3000.0
+      ],
+      "units": "uu",
+      "group": "derby",
+      "doc": "Distance to the target within which the derby behaviour may jump into it."
+    },
+    "derby_jump_prob": {
+      "default": 0.3,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "derby",
+      "doc": "Per-tick probability of jumping when within derby_jump_dist."
+    },
+    "dodge_rate_per_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        20.0
+      ],
+      "units": "1/s",
+      "group": "jump",
+      "doc": "Rate of dodging while airborne with a flip available. Needed because the dodge is otherwise UNREACHABLE for any behaviour whose jump decision comes from _timed_jump: that returns False when airborne, while the dodge branch requires want_jump *while* airborne. The real data is 7.5% of frames dodging; without this knob a `normal` game produces exactly 0."
+    },
+    "demolition_enabled": {
+      "default": true,
+      "group": "drive",
+      "doc": "Whether this car can demolish an opponent by hitting them at supersonic. The real bot data contains ZERO demolitions in 23 minutes, so a ground-truth-matching profile turns this off; `derby`/`wall_hound` are the profiles that exist to produce them."
+    },
+    "flip_chain_rate_per_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        10.0
+      ],
+      "units": "1/s",
+      "group": "jump",
+      "doc": "Rate of jumping purely to flip-chain for speed, independent of the ball. Real players dodge repeatedly while driving to travel faster, which is why the bot data is 29.2% airborne while only 28.4% boost-empty: they get airborne for FREE. Without this the only route to airborne is a ball-triggered jump or a boosted aerial, and raising the aerial rate enough to hit 29% starves boost to 51% empty instead."
+    },
+    "flip_chain_min_speed": {
+      "default": 900.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "jump",
+      "doc": "Only flip-chain above this ground speed -- flipping is for maintaining speed, not starting from a stop."
+    },
+    "pad_detour_all_pads": {
+      "default": false,
+      "group": "boost",
+      "doc": "Whether a deliberate boost detour may target the small pads too. Default False: a real player makes a TRIP for a big pad and picks small pads up incidentally by driving over them. With it True there is always a pad nearby, so a low car micro-detours constantly and never builds speed -- measured supersonic collapsed from 5.9% to 1.4%. All 34 pads are collectable either way; this only controls what is worth steering toward."
+    },
+    "idle_rate_per_s": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        5.0
+      ],
+      "units": "1/s",
+      "group": "chase",
+      "doc": "Rate of simply stopping for a moment. Real players idle on 8.2% of frames -- waiting for a bounce, watching a play develop -- and there was no mechanism for it at all: every behaviour always had a target, so generated cars never stood still."
+    },
+    "idle_duration_s": {
+      "default": 0.8,
+      "range": [
+        0.0,
+        10.0
+      ],
+      "units": "s",
+      "group": "chase",
+      "doc": "How long an idle lasts once entered."
+    },
+    "idle_max_ball_dist": {
+      "default": 2500.0,
+      "range": [
+        0.0,
+        12000.0
+      ],
+      "units": "uu",
+      "group": "chase",
+      "doc": "Only idle when the ball is at least this far away -- nobody stops next to the ball."
+    },
+    "magnet_duration_s": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        30.0
+      ],
+      "units": "s",
+      "group": "ability",
+      "doc": "How long one magnet activation lasts."
+    },
+    "magnet_cooldown_s": {
+      "default": 3.0,
+      "range": [
+        0.0,
+        60.0
+      ],
+      "units": "s",
+      "group": "ability",
+      "doc": "Cooldown between magnet activations."
+    },
+    "magnet_range_uu": {
+      "default": 1600.0,
+      "range": [
+        0.0,
+        12000.0
+      ],
+      "units": "uu",
+      "group": "ability",
+      "doc": "How far away the ball can be for a car to bother grabbing it."
+    },
+    "magnet_accel": {
+      "default": 3500.0,
+      "range": [
+        0.0,
+        20000.0
+      ],
+      "units": "uu/s^2",
+      "group": "ability",
+      "doc": "Acceleration applied to the ball toward the capture point. Gravity is 650, so this dominates."
+    },
+    "magnet_perp_damp": {
+      "default": 2.5,
+      "range": [
+        0.0,
+        20.0
+      ],
+      "units": "1/s",
+      "group": "ability",
+      "doc": "Per-second decay of the ball's sideways velocity, so it converges on the capture point instead of orbiting."
+    },
+    "magnet_hold_dist": {
+      "default": 140.0,
+      "range": [
+        0.0,
+        2000.0
+      ],
+      "units": "uu",
+      "group": "ability",
+      "doc": "Capture point sits this far in front of the car's nose."
+    },
+    "magnet_boost_drain": {
+      "default": 0.333,
+      "range": [
+        0.0,
+        5.0
+      ],
+      "units": "frac/s",
+      "group": "ability",
+      "doc": "Boost cost of holding the magnet -- the ability is not free."
+    },
+    "hover_duration_s": {
+      "default": 2.5,
+      "range": [
+        0.0,
+        30.0
+      ],
+      "units": "s",
+      "group": "ability",
+      "doc": "How long one hover lasts."
+    },
+    "hover_cooldown_s": {
+      "default": 4.0,
+      "range": [
+        0.0,
+        60.0
+      ],
+      "units": "s",
+      "group": "ability",
+      "doc": "Cooldown between hovers."
+    },
+    "hover_height_uu": {
+      "default": 450.0,
+      "range": [
+        0.0,
+        2044.0
+      ],
+      "units": "uu",
+      "group": "ability",
+      "doc": "Height the car holds while hovering."
+    },
+    "hold_ball_bias": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "chase",
+      "doc": "How much the hold position follows the ball instead of being a fixed spot. 0 is a fixed point in the car's own half, which a car reaches and then stands still on. 1 puts it on the same goal-side support point the rotation branch uses, so the car keeps repositioning as play moves. Use this for a player who is not challenging but is still playing."
+    },
+    "hold_collects_boost": {
+      "default": false,
+      "group": "chase",
+      "doc": "Whether a car that is not engaging with the ball still tops up its boost. A player who hangs back and does nothing looks broken; one that uses the time to collect is what a competent player actually does."
+    },
+    "pad_pickup_corridor_uu": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        3000.0
+      ],
+      "group": "boost",
+      "units": "uu",
+      "doc": "How far off the direct line to its target a car will deviate to take a boost pad. 0 disables it, leaving only the low-boost emergency detour, which is what left generated cars living near empty: they only ever collected once already starved, so they never reached full. A real player takes pads that are roughly on the way at any boost level."
+    },
+    "pad_pickup_max_boost": {
+      "default": 1.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "boost",
+      "doc": "Stop taking on-the-way pads once boost is at least this. 1.0 means always top up, which is right for a player who is never averse to boost."
+    },
+    "support_boost_rate": {
+      "default": 0.0,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "boost",
+      "doc": "Per-tick probability of boosting while rotating back to a support position, rather than only while chasing the ball. 0 means a car off the ball never boosts, which caps its overall boost-press rate at the fraction of ticks it spends chasing: that is why generated streams pressed boost 14% of frames against the bots' 28.7%. Scaled by boost_greed, like boost_want_rate."
+    },
+    "brake_margin_uu_s": {
+      "default": 140.0,
+      "range": [
+        0.0,
+        2300.0
+      ],
+      "units": "uu/s",
+      "group": "drive",
+      "doc": "How far ABOVE the requested speed the car must be before it reaches for the brake rather than simply lifting off. Without it every overshoot records an S, and the synthetic S press rate was 42% against the corpus's 7.5%."
+    },
+    "key_hold_scale": {
+      "default": 1.0,
+      "range": [
+        0.1,
+        5.0
+      ],
+      "group": "drive",
+      "doc": "Multiplier on every drawn key hold and gap length. 1.0 is the corpus's own measured distribution (sim/controls.py). Above 1 is a driver who commits to an input for longer, below 1 one who fidgets. It scales the distribution without changing its SHAPE, which is the part that was measured."
+    },
+    "air_turn_mult": {
+      "default": 0.55,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "drive",
+      "doc": "Steering rate multiplier while airborne. A car in the air has no wheels; it redirects with air roll and pitch, which this sim does not model, so this is a blunt stand-in rather than a fitted constant."
+    },
+    "air_accel_mult": {
+      "default": 0.65,
+      "range": [
+        0.0,
+        2.0
+      ],
+      "group": "drive",
+      "doc": "Longitudinal acceleration multiplier while airborne, applied to throttle, brake and boost alike. Rolling friction is not applied in the air at all."
+    },
+    "steer_urgent_deg": {
+      "default": 120.0,
+      "range": [
+        0.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "drive",
+      "doc": "Heading error above which the car starts steering at once instead of waiting out the gap between steering inputs. It cuts a GAP short and never a hold, so the measured hold-length distribution is untouched and only the steering press rate moves. Without it a stopped car could not reorient at all -- heading follows velocity, so turning needs motion -- and cars drove off in whatever direction they last had and stalled."
+    },
+    "boost_press_prob": {
+      "default": 0.85,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "drive",
+      "doc": "Chance a car reaches for the boost key when its boost channel renews and it is either asking for boost or asking for throttle. This is what sets the boost PRESS RATE: the corpus holds boost on 31.9% of frames, and the behaviour layer's own want_boost -- which four branches hard-code to False on a low tank -- delivered 7.6%. Scaled by the car's boost greed, so a hoarder still hoards."
+    },
+    "boost_on_empty": {
+      "default": false,
+      "group": "drive",
+      "doc": "Whether the boost key may be pressed on an empty tank (engine v7). It does nothing physically, and the recorded bots do it: half of their boost use under a quarter tank is at zero. False keeps v6's driver, who only reaches for boost with fuel in the tank."
+    },
+    "steer_full_lock_deg": {
+      "default": 18.0,
+      "range": [
+        1.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "drive",
+      "doc": "Heading error at which a held steering key turns the car at the full turn_rate_curve rate. Below it the rate scales down in proportion, which is how far the wheel is turned. Without it every correction was a hard corner: the corpus's median turn rate is 28 deg/s against a p99 of 188, and a car that only ever turns at 150 deg/s rotates so far inside a one-second throttle window that the probe scores the throttle response negative while the car's speed is rising correctly."
+    },
+    "throttle_release_deg": {
+      "default": 180.0,
+      "range": [
+        0.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "drive",
+      "doc": "Heading error at which a held throttle key is RELEASED, because the car is taking a hard corner. OFF by default (180 deg is unreachable), and that is a measured decision, not laziness: at 80 deg it fired on the ordinary bearing swing of a car near the ball and the throttle hold collapsed from 17.8 frames to 4.9, and even at 150 deg it cost 7 frames of mean hold and 11 points of the one-second throttle share. The hold length is the deliverable; the alignment it would have bought is not worth it. Left as a knob because a profile that wants a twitchier driver has a principled way to ask for one."
+    },
+    "throttle_commit_align_deg": {
+      "default": 140.0,
+      "range": [
+        0.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "drive",
+      "doc": "Heading error above which the car will not START a throttle hold. One half of the throttle-steering coupling. Measured on the corpus's own ego streams, a one-second throttle window carries a steering key on 25.0% of its frames; with three independent channels it carried one on 60.5%, and the car rotated 57 deg inside a window whose speed gain was already correct. A driver commits to a run when pointed the right way."
+    },
+    "boost_commit_align_deg": {
+      "default": 60.0,
+      "range": [
+        0.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "drive",
+      "doc": "Heading error above which the car will not START a boost hold. A boosted second is the straightest thing in the corpus: 5.9% of its frames carry a steering key, against 59.7% with independent channels."
+    },
+    "steer_while_throttle_mult": {
+      "default": 0.04,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "drive",
+      "doc": "Multiplier on the chance of STARTING a steering hold while the throttle is held. The other half of the throttle-steering coupling. It never stops a steering hold already in progress, and a car pointed more than steer_urgent_deg off its target is exempt -- a car that cannot correct at all drives off the pitch and stalls."
+    },
+    "steer_while_boost_mult": {
+      "default": 0.02,
+      "range": [
+        0.0,
+        1.0
+      ],
+      "group": "drive",
+      "doc": "As steer_while_throttle_mult, while BOOST is held, and lower: the corpus's boosted seconds are its straightest."
+    },
+    "turn_scrub_uu_s2_per_rad_s": {
+      "default": 220.0,
+      "range": [
+        0.0,
+        1000.0
+      ],
+      "units": "uu/s^2 per rad/s",
+      "group": "drive",
+      "doc": "Speed a cornering car loses, per unit of yaw rate. The velocity vector used to be simply rotated with its magnitude intact, so turning was free: the probe's one-second steering windows lost 95 and 53 uu/s of speed against the corpus's 173. 80 comes straight from that ratio -- the corpus sheds about 173 uu/s over a second while turning about 2.2 rad."
+    },
+    "steer_urgent_free_deg": {
+      "default": 25.0,
+      "range": [
+        0.0,
+        180.0
+      ],
+      "units": "deg",
+      "group": "drive",
+      "doc": "Heading error above which a car that is NOT holding throttle or boost starts steering at once. The corpus steers twice as much off the throttle as on it -- 50.0% of frames in a quiet second against 25.0% in a throttle second -- so the suppression has to be conditional. A flat cut matched the two at 25% each, which is as wrong as the independence it replaced."
+    }
+  },
+  "player_profiles": {
+    "normal": {
+      "base_behavior": "normal",
+      "description": "Calibrated to the real bot data trait by trait -- see `rlsynth traits`. This is the 'looks like my training data' reference: corpus defects included, auto-turn among them. Collects pads that are roughly on the way and boosts whenever it is chasing, which is what keeps its boost economy near the measured mean of 0.27 rather than starving at the low-boost threshold. Engine v7: re-calibrated against 1,000 recorded train matches on Table 11's traits; demolitions on.",
+      "params": {
+        "rotation_prob_base": {
+          "on": "phase",
+          "cases": {
+            "KICKOFF": 0.0,
+            "*": 0.1
+          }
+        },
+        "rotation_prob_discipline_gain": {
+          "on": "phase",
+          "cases": {
+            "KICKOFF": 0.0,
+            "*": 0.85
+          }
+        },
+        "turn_rate_curve": [
+          [
+            0,
+            175.0
+          ],
+          [
+            500,
+            170.6
+          ],
+          [
+            1400,
+            153.1
+          ],
+          [
+            2300,
+            105.0
+          ]
+        ],
+        "misaligned_speed_frac": 0.75,
+        "aerial_entry_rate": 0.06,
+        "aerial_min_ball_z": 160.0,
+        "jump_ground_ball_z": 94.0,
+        "jump_apex_z": 700.0,
+        "jump_xy_tolerance": 480.0,
+        "dodge_rate_per_s": 8.0,
+        "boost_want_rate": 1.0,
+        "boost_want_min_dist": 0.0,
+        "low_boost_threshold": 0.3,
+        "pad_detour_enabled": {
+          "on": "phase",
+          "cases": {
+            "KICKOFF": false,
+            "*": true
+          }
+        },
+        "kickoff_commit_prob": 0.95,
+        "aerial_max_range": 3000.0,
+        "aerial_min_boost": 0.35,
+        "flip_chain_rate_per_s": 1.5,
+        "pad_detour_all_pads": false,
+        "idle_rate_per_s": 1.2,
+        "pad_pickup_corridor_uu": 400.0,
+        "steer_full_lock_deg": 50.0,
+        "steer_urgent_deg": 15.0,
+        "steer_urgent_free_deg": 5.0,
+        "chase_speed_base": 0.9,
+        "boost_commit_align_deg": 90.0,
+        "boost_press_prob": 1.0,
+        "boost_on_empty": true,
+        "low_boost_want_mult": 0.6
+      }
+    },
+    "chaotic": {
+      "base_behavior": "chaotic",
+      "description": "Smoothed random-walk heading under the same acceleration caps.",
+      "params": {}
+    },
+    "derby": {
+      "base_behavior": "derby",
+      "description": "Ignores the ball; rams the nearest living opponent.",
+      "params": {}
+    },
+    "defensive": {
+      "base_behavior": "normal",
+      "description": "Sits back, rotates faithfully, rarely challenges.",
+      "temperament": {
+        "aggression": 0.15,
+        "boost_greed": 0.3,
+        "discipline": 0.95
+      },
+      "params": {}
+    },
+    "aggressive": {
+      "base_behavior": "normal",
+      "description": "Challenges everything, hoards boost, ignores rotation.",
+      "temperament": {
+        "aggression": 0.95,
+        "boost_greed": 0.85,
+        "discipline": 0.25
+      },
+      "params": {}
+    },
+    "balanced": {
+      "base_behavior": "normal",
+      "description": "Middle of the road on all three temperament traits.",
+      "temperament": {
+        "aggression": 0.6,
+        "boost_greed": 0.55,
+        "discipline": 0.6
+      },
+      "params": {}
+    },
+    "boost_hoarder": {
+      "base_behavior": "normal",
+      "description": "Collects boost rather than spending it.",
+      "temperament": {
+        "aggression": 0.5,
+        "boost_greed": 0.1,
+        "discipline": 0.7
+      },
+      "params": {}
+    },
+    "reckless": {
+      "base_behavior": "chaotic",
+      "description": "Chaotic driving with maximum aggression and no discipline.",
+      "temperament": {
+        "aggression": 1.0,
+        "boost_greed": 0.9,
+        "discipline": 0.1
+      },
+      "params": {}
+    },
+    "wall_hound": {
+      "base_behavior": "derby",
+      "description": "Aggressive demolition hunter.",
+      "temperament": {
+        "aggression": 0.9,
+        "boost_greed": 0.9,
+        "discipline": 0.4
+      },
+      "params": {}
+    },
+    "beginner": {
+      "extends": "normal",
+      "description": "Low-skill casual player: turns slowly (p99 capped ~100 deg/s, below the bots' overall p99 of 188 so it can never out-corner them), aims badly, reacts ~0.3 s late, fumbles jumps, whiffs near the ball, never goes for aerials, and has no rotation concept. Its MEDIAN turn rate is deliberately high: a flailing player saws at the wheel, which is the opposite failure to the bots' auto-turn precision.",
+      "temperament": {
+        "aggression": 0.8,
+        "boost_greed": 0.9,
+        "discipline": 0.1
+      },
+      "params": {
+        "turn_rate_curve": [
+          [
+            0,
+            130
+          ],
+          [
+            1000,
+            85
+          ],
+          [
+            2300,
+            40
+          ]
+        ],
+        "misaligned_speed_frac": 0.45,
+        "aim_error_deg": 15.0,
+        "aim_error_tau_s": 0.7,
+        "reaction_delay_ticks": 6,
+        "chase_lead_s": 0.0,
+        "rotation_prob_base": 0.0,
+        "rotation_prob_discipline_gain": 0.0,
+        "mistime_jump_prob": 0.45,
+        "mistime_jump_offset_s": 0.22,
+        "jump_lead_jitter_s": 0.1,
+        "whiff_rate_per_s": 1.2,
+        "aerial_enabled": false,
+        "boost_want_rate": 0.9
+      },
+      "sample": {
+        "aim_bias_deg": {
+          "dist": "uniform",
+          "lo": -8.0,
+          "hi": 8.0
+        },
+        "reaction_delay_ticks": {
+          "dist": "choice",
+          "values": [
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      }
+    },
+    "human_ish": {
+      "extends": "normal",
+      "description": "A competent but human player: a real cornering limit near the measured p99 of 165 deg/s at speed, mild aim error, ~0.15 s reaction. Use this rather than `normal` when you want plausible play without bot precision.",
+      "params": {
+        "turn_rate_curve": [
+          [
+            0,
+            165
+          ],
+          [
+            500,
+            160
+          ],
+          [
+            1400,
+            140
+          ],
+          [
+            2300,
+            90
+          ]
+        ],
+        "misaligned_speed_frac": 0.6,
+        "aim_error_deg": 5.0,
+        "reaction_delay_ticks": 3,
+        "rotation_commit_s": 1.5
+      }
+    },
+    "air_jumper": {
+      "extends": "normal",
+      "description": "Flip- and aerial-happy: goes airborne at every opportunity. Matches the bots' 29.2% airborne / 28.3% has_jumped rate, which is one of their odder traits.",
+      "temperament": {
+        "aggression": 0.95,
+        "boost_greed": 0.8,
+        "discipline": 0.2
+      },
+      "params": {
+        "aerial_entry_rate": 0.25,
+        "aerial_min_ball_z": 180.0,
+        "aerial_max_range": 4500.0,
+        "aerial_min_boost": 0.1,
+        "jump_ground_ball_z": 95.0,
+        "jump_apex_z": 600.0,
+        "jump_xy_tolerance": 420.0
+      }
+    },
+    "boost_starved": {
+      "extends": "normal",
+      "description": "Holds boost constantly and never collects it, ending up empty most of the match. Reproduces the bots' mean boost of 0.27 with 28.4% of frames at zero.",
+      "temperament": {
+        "aggression": 0.9,
+        "boost_greed": 1.0,
+        "discipline": 0.3
+      },
+      "params": {
+        "boost_want_rate": 1.0,
+        "boost_want_min_dist": 150.0,
+        "pad_detour_enabled": true,
+        "low_boost_threshold": 0.12
+      }
+    },
+    "late_starter": {
+      "extends": "human_ish",
+      "description": "Joins the attack gradually over the opening 45 s instead of contesting from the first touch, then plays a full game. Competent throughout: while it is not challenging it shadows the play from goal-side and collects boost, rather than parking. Counters the bots' all-rush opening, where every player commits immediately and early user actions cannot matter.",
+      "params": {
+        "ball_interest": {
+          "on": "match_elapsed_s",
+          "interp": "linear",
+          "points": [
+            [
+              0,
+              0.0
+            ],
+            [
+              15,
+              0.25
+            ],
+            [
+              30,
+              0.65
+            ],
+            [
+              45,
+              1.0
+            ]
+          ]
+        },
+        "hold_point": [
+          0.15,
+          0.8
+        ],
+        "hold_ball_bias": 0.75,
+        "hold_collects_boost": true
+      }
+    },
+    "slow_starter": {
+      "extends": "human_ish",
+      "description": "Ramps from disengaged to fully engaged over the first minute, rather than flipping at one instant -- a softer version of late_starter that gives a range of engagement levels instead of two.",
+      "params": {
+        "ball_interest": {
+          "on": "match_elapsed_s",
+          "interp": "linear",
+          "points": [
+            [
+              0,
+              0.0
+            ],
+            [
+              60,
+              1.0
+            ]
+          ]
+        },
+        "hold_point": [
+          0.3,
+          0.7
+        ],
+        "decision_commit_s": 3.0,
+        "hold_ball_bias": 0.75,
+        "hold_collects_boost": true
+      }
+    },
+    "kickoff_shy": {
+      "extends": "normal",
+      "description": "Hangs back for 4 s after EVERY kickoff, not just the opening one, then plays normally. Uses the since_kickoff_s clock, so it re-applies after each goal. Repositions goal-side while hanging back rather than standing still.",
+      "params": {
+        "ball_interest": {
+          "on": "since_kickoff_s",
+          "interp": "step",
+          "points": [
+            [
+              0,
+              0.0
+            ],
+            [
+              4,
+              1.0
+            ]
+          ]
+        },
+        "hold_point": [
+          0.0,
+          0.6
+        ],
+        "decision_commit_s": 0.5,
+        "hold_ball_bias": 0.7,
+        "hold_collects_boost": true
+      }
+    },
+    "afk": {
+      "extends": "normal",
+      "description": "Never engages with the ball at all: parks in its own half for the whole match. Gives the model genuinely uncorrelated players to learn against. Deliberately the one profile that really does stand still: hold_ball_bias stays 0, because an uncorrelated player is the point.",
+      "params": {
+        "ball_interest": 0.0,
+        "hold_point": [
+          0.4,
+          0.85
+        ]
+      }
+    },
+    "comeback": {
+      "extends": "normal",
+      "description": "Only tries when losing: disengaged while level or ahead, fully committed once behind. Driven by the score_diff clock. Coasts goal-side while ahead instead of parking.",
+      "params": {
+        "ball_interest": {
+          "on": "score_diff",
+          "interp": "step",
+          "points": [
+            [
+              -3,
+              1.0
+            ],
+            [
+              0,
+              0.35
+            ]
+          ]
+        },
+        "hold_ball_bias": 0.6,
+        "hold_collects_boost": true
+      }
+    },
+    "kickoff_only": {
+      "extends": "normal",
+      "description": "Contests the kickoff, then loses interest -- the opposite bias to late_starter, useful for balancing a dataset that would otherwise never contain an early contest. Drifts back into support rather than stopping dead.",
+      "params": {
+        "ball_interest": {
+          "on": "phase",
+          "cases": {
+            "KICKOFF": 1.0,
+            "*": 0.2
+          }
+        },
+        "hold_point": [
+          0.2,
+          0.7
+        ],
+        "hold_ball_bias": 0.5,
+        "hold_collects_boost": true
+      }
+    },
+    "shy_kickoff": {
+      "extends": "normal",
+      "description": "Plays normally, but only contests about one kickoff in four. Isolates the kickoff-rush artefact without changing anything else.",
+      "params": {
+        "kickoff_commit_prob": 0.3,
+        "kickoff_hold_point": [
+          0.25,
+          0.7
+        ]
+      }
+    },
+    "magnet": {
+      "base_behavior": "magnet",
+      "description": "Plays normally but can drag the ball toward itself for a second at a time. An ability, not a playing style, so it only exists in a world that declares it.",
+      "params": {}
+    },
+    "hover": {
+      "base_behavior": "hover",
+      "description": "Plays normally but can hold itself in the air for a couple of seconds. An ability, not a playing style, so it only exists in a world that declares it.",
+      "params": {}
+    },
+    "zoo": {
+      "extends": "normal",
+      "description": "The policy zoo: every strategy knob the bias audit found pinned is SAMPLED per car at spawn (and re-drawn on every match rollover), so one generation run is a distribution over policies rather than one policy. Each match fields four independent draws. Exists because more data from a single policy adds no behavioural diversity (docs/normal_profile_bias_audit.md): the between-policy JSD of the scripted profiles is 0.02-0.03 bits against ~1.4 bits of within-policy entropy. rotation_prob_* are flattened to plain values first because a knob the parent pins as a phase SCHEDULE would silently override its own sampled draw every tick (model.py: scheduled knobs win over static).",
+      "params": {
+        "rotation_prob_base": 0.1,
+        "rotation_prob_discipline_gain": 0.5,
+        "pad_detour_enabled": true
+      },
+      "sample": {
+        "kickoff_commit_prob": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.0
+        },
+        "ball_interest": {
+          "dist": "uniform",
+          "lo": 0.55,
+          "hi": 1.0
+        },
+        "chase_lead_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.2
+        },
+        "chase_speed_base": {
+          "dist": "uniform",
+          "lo": 0.4,
+          "hi": 0.85
+        },
+        "chase_speed_aggression_gain": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.8
+        },
+        "decision_commit_s": {
+          "dist": "uniform",
+          "lo": 1.0,
+          "hi": 4.0
+        },
+        "turn_rate_curve": {
+          "dist": "choice",
+          "values": [
+            null,
+            [
+              [
+                0,
+                175.0
+              ],
+              [
+                500,
+                170.6
+              ],
+              [
+                1400,
+                153.1
+              ],
+              [
+                2300,
+                105.0
+              ]
+            ],
+            [
+              [
+                0,
+                165
+              ],
+              [
+                500,
+                160
+              ],
+              [
+                1400,
+                140
+              ],
+              [
+                2300,
+                90
+              ]
+            ],
+            [
+              [
+                0,
+                130
+              ],
+              [
+                1000,
+                85
+              ],
+              [
+                2300,
+                40
+              ]
+            ],
+            [
+              [
+                0,
+                175.0
+              ],
+              [
+                500,
+                161.0
+              ],
+              [
+                1400,
+                140.0
+              ],
+              [
+                2300,
+                105.0
+              ]
+            ],
+            [
+              [
+                0,
+                100
+              ],
+              [
+                1000,
+                80
+              ],
+              [
+                2300,
+                55
+              ]
+            ]
+          ]
+        },
+        "misaligned_speed_frac": {
+          "dist": "uniform",
+          "lo": 0.45,
+          "hi": 0.9
+        },
+        "aim_error_deg": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 20.0
+        },
+        "aim_error_tau_s": {
+          "dist": "uniform",
+          "lo": 0.3,
+          "hi": 1.5
+        },
+        "aim_bias_deg": {
+          "dist": "uniform",
+          "lo": -30.0,
+          "hi": 30.0
+        },
+        "reaction_delay_ticks": {
+          "dist": "choice",
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        "boost_want_rate": {
+          "dist": "uniform",
+          "lo": 0.3,
+          "hi": 1.0
+        },
+        "support_boost_rate": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.4
+        },
+        "low_boost_threshold": {
+          "dist": "uniform",
+          "lo": 0.15,
+          "hi": 0.5
+        },
+        "idle_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.5
+        },
+        "dodge_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 12.0
+        },
+        "flip_chain_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 3.0
+        },
+        "whiff_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.0
+        },
+        "aerial_entry_rate": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.25
+        },
+        "aerial_min_boost": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.5
+        },
+        "rotation_prob_base": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.5
+        },
+        "rotation_prob_discipline_gain": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.85
+        },
+        "hold_ball_bias": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.0
+        },
+        "hold_collects_boost": {
+          "dist": "choice",
+          "values": [
+            true,
+            false
+          ]
+        },
+        "pad_pickup_corridor_uu": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 600.0
+        },
+        "jump_lead_jitter_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.2
+        },
+        "mistime_jump_prob": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.4
+        },
+        "mistime_jump_offset_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.25
+        },
+        "kickoff_hold_point": {
+          "dist": "choice",
+          "values": [
+            [
+              0.0,
+              0.8
+            ],
+            [
+              0.35,
+              0.7
+            ],
+            [
+              -0.35,
+              0.7
+            ],
+            [
+              0.0,
+              0.55
+            ],
+            [
+              0.5,
+              0.85
+            ],
+            [
+              -0.5,
+              0.85
+            ]
+          ]
+        },
+        "hold_point": {
+          "dist": "choice",
+          "values": [
+            [
+              0.0,
+              0.75
+            ],
+            [
+              0.4,
+              0.6
+            ],
+            [
+              -0.4,
+              0.6
+            ],
+            [
+              0.0,
+              0.5
+            ],
+            [
+              0.6,
+              0.8
+            ],
+            [
+              -0.6,
+              0.8
+            ]
+          ]
+        },
+        "support_ball_x_frac": {
+          "dist": "uniform",
+          "lo": 0.1,
+          "hi": 0.6
+        },
+        "support_ball_y_frac": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.7
+        },
+        "support_goal_y_frac": {
+          "dist": "uniform",
+          "lo": 0.3,
+          "hi": 0.8
+        },
+        "landing_goal_side_offset": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 600.0
+        },
+        "pad_detour_enabled": {
+          "dist": "choice",
+          "values": [
+            true,
+            false
+          ]
+        },
+        "pad_detour_all_pads": {
+          "dist": "choice",
+          "values": [
+            true,
+            false,
+            false
+          ]
+        }
+      }
+    },
+    "zoo2": {
+      "extends": "zoo",
+      "description": "The policy zoo, second edition: everything `zoo` samples, plus the three tics `zoo` could NOT reach because they live in the controller rather than in any knob (docs/zoo_profiles_v2.md). Measured on 24 games x 300 s per candidate against the recorded corpus: steering dither turn_flip_hz 2.33 -> 1.02 (corpus 0.95), throttle-never-released coast_frac_keys 0.059 -> 0.201 (corpus 0.284), and boost-on-empty boost_when_low 0.064 -> 0.100, which undoes the regression `zoo` caused against all_normal's 0.118 without reaching the corpus's 0.280 -- see the doc, that last target is not reachable and probably not even the right target. Nothing `zoo` fixed is given back: kickoff all-4-rush stays 0.13 (vs 0.70 for all_normal), opening endpoint spread 1332 uu and per-slot turn-std spread 0.20 both improve on zoo v1. The one real cost is turn_saturation_frac 0.147 -> 0.208 (all_normal 0.320, corpus 0.093): a deadzoned car lets its heading error grow before it turns, so each turn it does take is bigger. Removing the uncapped `turn_rate_curve` draw fixes that (0.158) and collapses per-slot spread to 0.043, so the two trade against each other and the diversity was kept. `sample` is repeated in full rather than inherited because model.py's resolve_params reads only the named profile's own sample block -- `extends` carries params, not draws.",
+      "params": {
+        "rotation_prob_base": 0.1,
+        "rotation_prob_discipline_gain": 0.5,
+        "pad_detour_enabled": true
+      },
+      "sample": {
+        "aerial_entry_rate": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.25
+        },
+        "aerial_min_boost": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.5
+        },
+        "aim_bias_deg": {
+          "dist": "uniform",
+          "lo": -30.0,
+          "hi": 30.0
+        },
+        "aim_error_deg": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 20.0
+        },
+        "aim_error_tau_s": {
+          "dist": "uniform",
+          "lo": 0.3,
+          "hi": 1.5
+        },
+        "ball_interest": {
+          "dist": "uniform",
+          "lo": 0.55,
+          "hi": 1.0
+        },
+        "boost_want_rate": {
+          "dist": "uniform",
+          "lo": 0.7,
+          "hi": 1.0
+        },
+        "chase_lead_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.2
+        },
+        "chase_speed_aggression_gain": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.8
+        },
+        "chase_speed_base": {
+          "dist": "uniform",
+          "lo": 0.4,
+          "hi": 0.85
+        },
+        "coast_duration_s": {
+          "dist": "uniform",
+          "lo": 0.4,
+          "hi": 1.6
+        },
+        "coast_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.45
+        },
+        "decision_commit_s": {
+          "dist": "uniform",
+          "lo": 1.0,
+          "hi": 4.0
+        },
+        "dodge_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 12.0
+        },
+        "flip_chain_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 3.0
+        },
+        "hold_ball_bias": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.0
+        },
+        "hold_collects_boost": {
+          "dist": "choice",
+          "values": [
+            true,
+            false
+          ]
+        },
+        "hold_point": {
+          "dist": "choice",
+          "values": [
+            [
+              0.0,
+              0.75
+            ],
+            [
+              0.4,
+              0.6
+            ],
+            [
+              -0.4,
+              0.6
+            ],
+            [
+              0.0,
+              0.5
+            ],
+            [
+              0.6,
+              0.8
+            ],
+            [
+              -0.6,
+              0.8
+            ]
+          ]
+        },
+        "idle_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.5
+        },
+        "jump_lead_jitter_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.2
+        },
+        "kickoff_commit_prob": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.0
+        },
+        "kickoff_hold_point": {
+          "dist": "choice",
+          "values": [
+            [
+              0.0,
+              0.8
+            ],
+            [
+              0.35,
+              0.7
+            ],
+            [
+              -0.35,
+              0.7
+            ],
+            [
+              0.0,
+              0.55
+            ],
+            [
+              0.5,
+              0.85
+            ],
+            [
+              -0.5,
+              0.85
+            ]
+          ]
+        },
+        "landing_goal_side_offset": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 600.0
+        },
+        "low_boost_threshold": {
+          "dist": "uniform",
+          "lo": 0.25,
+          "hi": 0.5
+        },
+        "low_boost_want_mult": {
+          "dist": "uniform",
+          "lo": 1.0,
+          "hi": 3.0
+        },
+        "misaligned_speed_frac": {
+          "dist": "uniform",
+          "lo": 0.45,
+          "hi": 0.9
+        },
+        "mistime_jump_offset_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.25
+        },
+        "mistime_jump_prob": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.4
+        },
+        "pad_detour_all_pads": {
+          "dist": "choice",
+          "values": [
+            false,
+            false,
+            true
+          ]
+        },
+        "pad_detour_boost_rate": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.8
+        },
+        "pad_detour_enabled": {
+          "dist": "choice",
+          "values": [
+            true
+          ]
+        },
+        "pad_pickup_corridor_uu": {
+          "dist": "uniform",
+          "lo": 300.0,
+          "hi": 700.0
+        },
+        "pad_pickup_reach_uu": {
+          "dist": "uniform",
+          "lo": 600.0,
+          "hi": 1800.0
+        },
+        "reaction_delay_ticks": {
+          "dist": "choice",
+          "values": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        "rotation_commit_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.5
+        },
+        "rotation_prob_base": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.5
+        },
+        "rotation_prob_discipline_gain": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 0.85
+        },
+        "speed_deadband_uu_s": {
+          "dist": "uniform",
+          "lo": 60.0,
+          "hi": 300.0
+        },
+        "steer_deadzone_deg": {
+          "dist": "uniform",
+          "lo": 3.0,
+          "hi": 12.0
+        },
+        "steer_min_hold_s": {
+          "dist": "uniform",
+          "lo": 0.05,
+          "hi": 0.25
+        },
+        "steer_release_deg": {
+          "dist": "uniform",
+          "lo": 1.0,
+          "hi": 5.0
+        },
+        "support_ball_x_frac": {
+          "dist": "uniform",
+          "lo": 0.1,
+          "hi": 0.6
+        },
+        "support_ball_y_frac": {
+          "dist": "uniform",
+          "lo": 0.2,
+          "hi": 0.7
+        },
+        "support_boost_rate": {
+          "dist": "uniform",
+          "lo": 0.4,
+          "hi": 0.9
+        },
+        "support_goal_y_frac": {
+          "dist": "uniform",
+          "lo": 0.3,
+          "hi": 0.8
+        },
+        "turn_rate_curve": {
+          "dist": "choice",
+          "values": [
+            null,
+            [
+              [
+                0,
+                175.0
+              ],
+              [
+                500,
+                170.6
+              ],
+              [
+                1400,
+                153.1
+              ],
+              [
+                2300,
+                105.0
+              ]
+            ],
+            [
+              [
+                0,
+                165
+              ],
+              [
+                500,
+                160
+              ],
+              [
+                1400,
+                140
+              ],
+              [
+                2300,
+                90
+              ]
+            ],
+            [
+              [
+                0,
+                130
+              ],
+              [
+                1000,
+                85
+              ],
+              [
+                2300,
+                40
+              ]
+            ],
+            [
+              [
+                0,
+                175.0
+              ],
+              [
+                500,
+                161.0
+              ],
+              [
+                1400,
+                140.0
+              ],
+              [
+                2300,
+                105.0
+              ]
+            ],
+            [
+              [
+                0,
+                100
+              ],
+              [
+                1000,
+                80
+              ],
+              [
+                2300,
+                55
+              ]
+            ]
+          ]
+        },
+        "whiff_rate_per_s": {
+          "dist": "uniform",
+          "lo": 0.0,
+          "hi": 1.0
+        }
+      }
+    },
+    "zoo_wild": {
+      "base_behavior": "chaotic",
+      "description": "The zoo's wildcard: a smoothed-random-walk driver with its chaos knobs sampled per car. Ball-agnostic on purpose -- one genuinely uncorrelated moving player per zoo_bedlam match, the thing between-policy JSD cannot get from any ball-seeking controller. The moving cousin of `afk`.",
+      "params": {
+        "demolition_enabled": false
+      },
+      "sample": {
+        "chaos_turn_jitter_rad": {
+          "dist": "uniform",
+          "lo": 0.4,
+          "hi": 2.5
+        },
+        "chaos_speed_lo": {
+          "dist": "uniform",
+          "lo": 100.0,
+          "hi": 800.0
+        },
+        "chaos_speed_hi": {
+          "dist": "uniform",
+          "lo": 1200.0,
+          "hi": 2300.0
+        },
+        "chaos_boost_prob": {
+          "dist": "uniform",
+          "lo": 0.1,
+          "hi": 0.8
+        },
+        "chaos_jump_prob": {
+          "dist": "uniform",
+          "lo": 0.02,
+          "hi": 0.25
+        }
+      }
+    }
+  },
+  "game_profiles": {
+    "all_normal": {
+      "description": "Four baseline players, calibrated trait by trait against the real bot data, auto-turn included. This is the ground-truth control: the 'looks like my training data' reference.",
+      "roster": [
+        "normal",
+        "normal",
+        "normal",
+        "normal"
+      ]
+    },
+    "ground_truth_like": {
+      "description": "Four competent human-like players: everyone contests the kickoff and nobody rotates, as in the bot data, but cornering is capped at a real car's limit rather than the bots' auto-turn. Use this for plausible play with the corpus's positional habits. For a control that reproduces the corpus defects INCLUDING auto-turn, use all_normal.",
+      "roster": [
+        "human_ish",
+        "human_ish",
+        "human_ish",
+        "human_ish"
+      ],
+      "assign": "by_team"
+    },
+    "noob_lobby": {
+      "description": "Four beginners: slow turns, bad aim, late reactions, no rotation. Expect crowding and few or no goals.",
+      "roster": [
+        "beginner",
+        "beginner",
+        "beginner",
+        "beginner"
+      ]
+    },
+    "mixed_skill": {
+      "description": "Two competent players against two beginners -- the skill gradient the bot data has none of.",
+      "roster": [
+        "human_ish",
+        "human_ish",
+        "beginner",
+        "beginner"
+      ],
+      "assign": "by_team"
+    },
+    "three_stack": {
+      "description": "One structured player against three all-out attackers.",
+      "roster": [
+        "normal",
+        "aggressive",
+        "aggressive",
+        "aggressive"
+      ],
+      "assign": "by_team"
+    },
+    "one_afk": {
+      "description": "Three players and one who never engages -- an uncorrelated player in every frame.",
+      "roster": [
+        "normal",
+        "normal",
+        "normal",
+        "afk"
+      ]
+    },
+    "slow_opening": {
+      "description": "Nobody contests the opening: the four join the attack gradually over the first 45 s, then play a full game. The inverse of the bots' 3.68-of-4 kickoff rush. They are competent players throughout, shadowing the play from goal-side while they are not challenging, so the opening is uncontested rather than empty.",
+      "roster": [
+        "late_starter",
+        "late_starter",
+        "late_starter",
+        "late_starter"
+      ]
+    },
+    "empty_kickoff": {
+      "description": "Normal play, but only about one car per kickoff commits. Keeps the rest of the match ordinary while removing the all-rush opening.",
+      "roster": [
+        "shy_kickoff",
+        "shy_kickoff",
+        "shy_kickoff",
+        "shy_kickoff"
+      ]
+    },
+    "flip_spam": {
+      "description": "Four aerial-happy players, reproducing the bots' 29% airborne rate in isolation.",
+      "roster": [
+        "air_jumper",
+        "air_jumper",
+        "air_jumper",
+        "air_jumper"
+      ]
+    },
+    "boost_drought": {
+      "description": "Four players who hold boost constantly and never collect, reproducing the bots' chronic starvation in isolation.",
+      "roster": [
+        "boost_starved",
+        "boost_starved",
+        "boost_starved",
+        "boost_starved"
+      ]
+    },
+    "demo_derby": {
+      "description": "Ball-agnostic: four cars hunting demolitions. The bots produce ZERO demos in 23 minutes, so this is the only source of that event. Its car POSITION histograms legitimately diverge from real data too: real players position relative to the ball, these position relative to each other and to the boost pads.",
+      "roster": [
+        "wall_hound",
+        "wall_hound",
+        "wall_hound",
+        "wall_hound"
+      ]
+    },
+    "magnet_duel": {
+      "description": "Two normal players against two who can drag the ball. Ball physics no model trained on the real corpus has ever seen. Its phantom-overlap fraction is legitimately high: holding the ball against the car is the ability, so that check is skipped while the max-run guard stays on.",
+      "roster": [
+        "normal",
+        "normal",
+        "magnet",
+        "magnet"
+      ],
+      "assign": "by_team",
+      "world_profile": "ground_truth_magnet"
+    },
+    "hover_duel": {
+      "description": "Two normal players against two who can hover. Car motion no model trained on the real corpus has ever seen.",
+      "roster": [
+        "normal",
+        "normal",
+        "hover",
+        "hover"
+      ],
+      "assign": "by_team",
+      "world_profile": "ground_truth_hover"
+    },
+    "mirror_mixed": {
+      "description": "One competent player and one beginner on EACH team. The skill gap sits inside every team rather than between them, which is what a real casual lobby looks like and what mixed_skill (good team vs beginner team) does not give you.",
+      "roster": [
+        "human_ish",
+        "beginner",
+        "human_ish",
+        "beginner"
+      ],
+      "assign": "by_team"
+    },
+    "carry_lobby": {
+      "description": "One strong player carrying two beginners against a competent pair. Uneven teams, so possession is lopsided without either side being helpless.",
+      "roster": [
+        "human_ish",
+        "beginner",
+        "human_ish",
+        "human_ish"
+      ],
+      "assign": "by_team"
+    },
+    "one_of_each": {
+      "description": "Four different players: competent, beginner, aggressive, defensive. No two cars in the match share a policy, which is the opposite of the corpus where all four are the same bot.",
+      "roster": [
+        "human_ish",
+        "beginner",
+        "aggressive",
+        "defensive"
+      ],
+      "assign": "by_team"
+    },
+    "mixed_engagement": {
+      "description": "Competent players paired with one late starter per team: the same skill on both sides, but half the roster is slow to join. Separates 'who is good' from 'who shows up', which the corpus conflates because every bot does both.",
+      "roster": [
+        "human_ish",
+        "late_starter",
+        "human_ish",
+        "late_starter"
+      ],
+      "assign": "by_team"
+    },
+    "veteran_and_flipper": {
+      "description": "A grounded competent player next to an aerial-happy one on each team. Puts the bots' flip-spam beside restrained play inside one frame, so the model sees both styles under the same ball.",
+      "roster": [
+        "human_ish",
+        "air_jumper",
+        "human_ish",
+        "air_jumper"
+      ],
+      "assign": "by_team"
+    },
+    "zoo_lobby": {
+      "description": "Four independent draws from the policy zoo in every match. The anti-single-policy dataset: kickoff commitment, chase style, cornering limit, skill and boost economy all vary per car, so no two matches share a policy. Low-commitment draws make goals and kickoff timing legitimately irregular, hence the validator skips.",
+      "roster": [
+        "zoo",
+        "zoo",
+        "zoo",
+        "zoo"
+      ]
+    },
+    "zoo_magnet_duel": {
+      "description": "Two policy-zoo draws against the two canonical magnet players. Ability semantics stay fixed (the magnet cars are the standard `magnet` profile) while the opposition varies per match, so a model sees the ability against diverse play rather than against one policy. Same phantom-overlap skip as magnet_duel: holding the ball is the ability.",
+      "roster": [
+        "zoo",
+        "zoo",
+        "magnet",
+        "magnet"
+      ],
+      "assign": "by_team",
+      "world_profile": "ground_truth_magnet"
+    },
+    "zoo_hover_duel": {
+      "description": "Two policy-zoo draws against the two canonical hover players -- zoo_magnet_duel's sibling, see there.",
+      "roster": [
+        "zoo",
+        "zoo",
+        "hover",
+        "hover"
+      ],
+      "assign": "by_team",
+      "world_profile": "ground_truth_hover"
+    },
+    "zoo_bedlam": {
+      "description": "Three zoo draws plus one wildcard random-walker. The minority seasoning of the zoo dataset (about 1 seed-job in 6): categorical policy disagreement no knob range on a ball-seeking base can produce, while three of four cars still play the game.",
+      "roster": [
+        "zoo",
+        "zoo",
+        "zoo",
+        "zoo_wild"
+      ]
+    },
+    "zoo2_lobby": {
+      "description": "Four independent draws from the second-edition policy zoo. Same anti-single-policy job as zoo_lobby, with the steering, throttle and boost-economy tics fixed at the source: this is the roster that carries the zoo2 dataset.",
+      "roster": [
+        "zoo2",
+        "zoo2",
+        "zoo2",
+        "zoo2"
+      ]
+    },
+    "zoo2_bedlam": {
+      "description": "Three zoo2 draws plus the wildcard random-walker, exactly zoo_bedlam's recipe on the new player profile. Kept to the same ~1 seed-job in 6 so the dataset stays play.",
+      "roster": [
+        "zoo2",
+        "zoo2",
+        "zoo2",
+        "zoo_wild"
+      ]
+    },
+    "zoo2_magnet_duel": {
+      "description": "Two zoo2 draws against the two canonical magnet players -- zoo_magnet_duel with the new player profile. Ability semantics stay fixed; only the opposition varies.",
+      "roster": [
+        "zoo2",
+        "zoo2",
+        "magnet",
+        "magnet"
+      ],
+      "assign": "by_team",
+      "world_profile": "ground_truth_magnet"
+    },
+    "zoo2_hover_duel": {
+      "description": "Two zoo2 draws against the two canonical hover players -- zoo2_magnet_duel's sibling.",
+      "roster": [
+        "zoo2",
+        "zoo2",
+        "hover",
+        "hover"
+      ],
+      "assign": "by_team",
+      "world_profile": "ground_truth_hover"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+architecture:
+  _target_: physical_world_model.model.PhysicalWorldModel
+  config:
+    _target_: physical_world_model.model.PhysicalWorldModelConfig
+    n_players: ${dataset.n_players}
+    state_schema: rocket_league  # data.physical_states schema (vizdoom_v1: sweeps/vizdoom/_vizdoom.py)
+    action_dim: 19  # len(dataset.actions.valid_keys); asserted by the train script
+    # The loader's exclusion list - defines the input layout. cars.player_id must be kept
+    # (action routing reads it); the model drops it from the modeled dims itself.
+    exclude_physical_states: [cars.is_local]
+    # v7 = the post-label 125-column layout (no max_dodge_time, no attacker_player_id)
+    stats_path: ${oc.env:DATA_ROOT,data}/role_multi_physics_merged/physical_state_stats_v7.safetensors
+    hidden_dim: 1024
+    n_head: 8
+    n_kv_heads: 4
+    n_layers: 10
+    fps: 20
+    clip_length: 40  # training window, in frames at fps
+    context_length: 39  # attention horizon: training mask and the rollout's sliding KV window
+    action_dropout: 0.1  # per (sample, frame, car); inference conditions the ego car only
+    ego_actions_only: false  # train on the ego car's actions alone, as inference does
+    conditioned_car: rank0  # which car ego_actions_only conditions in training: rank0 | random
+    teacher_forced: false  # train against clean context (dual layout) instead of the noisy past
+    use_clean_past: false  # diffusion forcing + input-additive clean previous frame (video WM trick)
+    tau_sampling: uniform # or logit_normal (SD3): concentrate the flow loss on mid-tau
+    prediction: flow # or direct / delta: deterministic next-frame regression, no diffusion
+    symlog_loss: false # log1p every squared error before averaging: heavy-tail reweighting
+    flag_bce: 0.0 # > 0: Bernoulli head over the flags (+ score ticks in delta mode), sampled
+    flag_sampling: true # inference: draw the flags from the head instead of taking its argmax
+    flow_target: abs # or delta: noise the step from the previous frame (teacher-forced only)
+    flow_parameterization: v # or x: regress the clean sample, weighting the noisy end
+    n_diffusion_steps: 10
+    tau_schedule: linear_quadratic # or linear
+    tau_schedule_shift: 1.0 # > 1 spends the denoising steps near tau=1, < 1 near tau=0
+    cfg_scale: 1.0  # guidance against the action-unconditioned velocity; 1 = off
+    inference_noise_level: 0.0  # cache generated frames at tau = 1 - this; 0 = clean

@@ -1,0 +1,28 @@
+_target_: training.validation.eval_pipeline.WmVideoMetricsConfig
+
+# Generated (post-context) frames per pass across ranks; the renderer protocol's 50k
+n_frames: 50_000
+# Render at every checkpoint instead of only the metrics.video_every ones.
+every_checkpoint: false
+seed: 42
+# Sampling knobs applied onto the checkpoint's model config, e.g. {cfg_scale: 1.5}: for
+# re-scoring one checkpoint under several inference settings, empty in training-time evals.
+inference: {}
+
+# resources
+num_nodes: 1
+num_gpus: 8
+num_cpus_per_gpu: 24
+partition: ${oc.env:PARTITION,gpu}
+
+# will be auto-overridden
+checkpoint: null
+output_dir: null
+database_path: null
+wandb_train_entity: null
+wandb_train_project: null
+wandb_train_group: null
+wandb_train_id: null
+wandb_train_steps: 0
+wandb_run_name: null
+wandb_mode: ${oc.env:WANDB_MODE,offline}

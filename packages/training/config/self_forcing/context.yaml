@@ -1,0 +1,12 @@
+# Self-forcing, mode `context` (training.self_forcing; the dual-stream model and the video world
+# model): `steps` frames of a window's history replaced by the model's own rollout (the serving
+# sampler, no gradient), the usual flow-matching loss on the real frames after it. steps 0 = off.
+mode: context
+steps: 0
+prob: 0.5          # share of each batch self-forced; the rest keeps the base loss
+sampler_steps: null   # rollout denoising steps (null: the model's serving default)
+min_prompt: 4      # real frames kept before the rollout
+min_targets: 4     # real frames scored after it
+noise_level: null        # cache re-noise of a finished frame (null: the model's serving setting)
+state_noise_level: null  # the dual-stream model's state stream, likewise
+schedule_type: null

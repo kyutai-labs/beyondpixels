@@ -1,0 +1,36 @@
+[project]
+name = "dual-stream"
+version = "0.1.0"
+description = "Dual-stream world model: video latents and physical states as two flow-matching streams"
+requires-python = ">=3.12"
+dependencies = [
+    "einops",
+    "omegaconf",
+    "pydantic>=2.11.7",
+    "torch==2.8.0",
+    "torchcodec",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dual_stream"]
+
+[tool.uv.sources]
+codec = { path = "../codec", editable = true }
+data = { path = "../data", editable = true }
+ml-utils = { path = "../ml_utils", editable = true }
+physical-world-model = { path = "../physical_world_model", editable = true }
+training = { path = "../training", editable = true }
+world-model = { path = "../world_model", editable = true }
+
+[tool.pyright]
+exclude = [
+    "**/__pycache__",
+    "**/.*",
+]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"

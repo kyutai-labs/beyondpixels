@@ -1,0 +1,10 @@
+# rosc_rolesynth with the RoLeSynth ability STATE as well as the ability keys: the car records of
+# the magnet / hover worlds carry is_using_magnet, magnet_time, magnet_cooldown, is_hovering,
+# hover_time, hover_cooldown (data.physical_states.ABILITY_CAR_FIELDS, read as 0 wherever a record
+# lacks them: the corpus, the worlds without the ability). The model must say the same schema
+# (model.architecture.config.state_schema). Used by sweeps/paper/scwm_abilities_game.py.
+defaults:
+  - rosc_rolesynth
+  - _self_
+
+state_schema: rocket_league_abilities

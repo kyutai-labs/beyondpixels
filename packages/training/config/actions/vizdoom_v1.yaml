@@ -1,0 +1,18 @@
+# ViZDoom ego buttons (vizdoom-feasibility ego/generate.py BUTTONS): the EXECUTED button vector
+# of each step (game.get_last_action()), one line per frame, held over the step's 2 engine tics.
+# No mouse: turning is TURN_LEFT/RIGHT, so mouse_movements are zeros and the sensitivity NaN.
+# The data are natively 17.5 fps (35 tics/s, frameskip 2) and read on the native frame clock
+# as 20 fps (dataset.nominal_fps): target_fps is on that clock, not in seconds.
+target_fps: 20
+valid_keys:
+  - MOVE_FORWARD
+  - MOVE_BACKWARD
+  - MOVE_RIGHT
+  - MOVE_LEFT
+  - TURN_LEFT
+  - TURN_RIGHT
+  - ATTACK
+  - SPEED
+  - USE
+  - SELECT_NEXT_WEAPON
+  - SELECT_PREV_WEAPON

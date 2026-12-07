@@ -1,0 +1,27 @@
+architecture:
+  _target_: neural_renderer.video_model.VideoNeuralRenderer
+  config:
+    _target_: neural_renderer.video_model.VideoNeuralRendererConfig
+    codec_checkpoint: ${oc.env:CKPT_ROOT,checkpoints}/codec
+    stats_path: ${oc.env:DATA_ROOT,data}/role_multi_physics_merged/physical_state_stats_v2.safetensors
+    exclude_physical_states: [cars.player_id, cars.is_local]
+    n_players: ${dataset.n_players}
+    state_schema: rocket_league  # data.physical_states schema (vizdoom_v1: sweeps/vizdoom/_vizdoom.py)
+    video_size: null  # [height, width] to run the codec at; null = its training size
+    maps: ${dataset.maps}
+    fps: 20
+    states_fps: null # states at a lower rate than the video, the last of each group held
+    hidden_dim: 1536
+    n_head: 16
+    n_kv_head: 4
+    n_layers: 16
+    time_attention_every: 4
+    attention_context: 2 # also sets the rollout kv-cache: attention_context - 1 past frames
+    state_attention_every: 1
+    state_position_rope: true
+    dropout_state_prob: 0.1
+    cfg_scale: 2.0
+    noise_level: 0 # inference only: tau = 1 - noise_level for the cache write; 0 caches clean
+    activation_checkpointing: false
+    n_sampling_steps: 10
+    schedule_type: linear

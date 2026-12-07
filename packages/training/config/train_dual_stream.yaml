@@ -1,0 +1,85 @@
+defaults:
+  - self_forcing@run.self_forcing: context
+  - model: dual_stream
+  - dataset: role_multi_260605_576p_20fps
+  - _self_
+
+wandb:
+  entity: null  # your W&B entity (or WANDB_ENTITY)
+  project: dual_stream
+  name: dual-stream
+  group: dual_stream
+  mode: ${oc.env:WANDB_MODE,offline}  # online / offline / disabled
+
+run:
+  seed: 28
+  steps: 250_001
+  batch_size: 3
+  precision: bf16
+  compile: true
+  checkpoint_every: "10%"
+  checkpoint_keep_recent: 1
+  checkpoint_keep_permanent_every: "25%"
+  log_every: "0.5%"
+  output_dir: ""
+  continue_from: null
+  # Weights only, from a checkpoint (a fine-tune: step, optimizer, scheduler and EMA start fresh).
+  finetune_from: null
+
+dataloader:
+  num_workers: 4
+  prefetch_factor: 2
+  clip_length: 40
+  clips_per_recording: 8
+  shuffle_buffer_size: 64 # undecoded clip windows in the shuffle pool
+  max_concurrent_threads: 2
+
+validation:
+  batch_size: null
+  val_every: "1%"
+  val_first: true
+  val_n_batches: 32
+  # The per-stream "error vs tau" curve: each pass bins its scored frames by noise level and
+  # adds one line to the chart. A pass has val_n_batches * batch_size * clip_length * world_size
+  # frames to spread over tau_bins, minus those teacher forcing leaves unscored.
+  tau_bins: 20
+  # Curves the chart keeps: the first pass, as a baseline to read the others against, plus the
+  # most recent tau_max_curves - 1. Every pass would be an unreadable legend.
+  tau_max_curves: 8
+
+metrics:
+  metrics_every: "10%"
+  metrics_first: false
+  batch_size: 3
+  n_frames: 50_000 # generated (post-context) frames per rollout pass, across all ranks
+  clips_per_recording: 8
+  shuffle_buffer_size: 8
+  viz_n_samples: 4
+  viz_batch_size: 2 # batch for the mode viz panels, which run on the main process alone
+  rollout_context: 80 # 4 s prompt ...
+  rollout_generate: 240 # ... then 12 s unrolled with the kv-cache
+  # Latents re-decoded per generated frame, the serving pattern. `null` decodes the whole
+  # rollout in one call instead, which is what the video world model does, so it is the setting
+  # to use when a metric is read off both models' pixels. The two cost the same wall clock: a
+  # rollout's time goes on the denoising loop, not the decode.
+  decoder_context: 16
+  # Which modes get their own rollout pass. Each one covers n_frames, so this is the expensive
+  # knob; modes the run's mode_weights zero out are skipped automatically. predict_video is
+  # the state-conditioned renderer's pass (image metrics plus its viz panel, so it is absent
+  # from viz_modes); predict_joint says how fast an unconditional rollout leaves the ground
+  # truth and whether it stays plausible; predict_state has its own metric block (state error
+  # read off teacher-forced pixels).
+  rollout_modes: [predict_video, predict_joint]
+  viz_modes: [predict_state, predict_joint]
+
+optim:
+  model_ema_decay: 0.9999
+  optimizer:
+    lr: 1e-4
+    betas: [0.9, 0.99]
+    weight_decay: 0.1
+  scheduler:
+    warmup_steps: 1000
+    constant_steps: 0 # with decay_steps 0 the lr stays flat at base lr after warmup
+    decay_steps: 0
+    min_lr: 1e-6

@@ -1,0 +1,7 @@
+# Self-forcing, mode `through` (training.self_forcing; the physical world model): the last `steps`
+# frames of every window a KV-cached rollout of the model's own frames, scored in absolute state
+# space and trained through (PhysicalWorldModel.forward_unrolled). steps 0 = off.
+mode: through
+steps: 0
+weight: 1.0
+grad: all  # or last_step: autograd through each frame's last sampler step only

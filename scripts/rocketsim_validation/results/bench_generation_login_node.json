@@ -1,0 +1,126 @@
+{
+ "host": "login_node",
+ "cpu_model": "Intel(R) Xeon(R) Gold 6430",
+ "core": 120,
+ "n_cpus_visible": 128,
+ "loadavg_start": [
+  39.92041015625,
+  45.72021484375,
+  50.37353515625
+ ],
+ "cells": {
+  "all_normal/20fps": {
+   "n": 10,
+   "simulate_median_s": 1.0557567799987737,
+   "write_median_s": 0.3248714790097438,
+   "total_median_s": 1.3785245894978289,
+   "total_iqr_s": [
+    1.309713192487834,
+    1.4657591074792435
+   ],
+   "realtime_factor": 217.62397441839212,
+   "frames": 6000
+  },
+  "all_normal/sim120_rec20": {
+   "n": 5,
+   "simulate_median_s": 5.51190012099687,
+   "write_median_s": 0.33469084498938173,
+   "total_median_s": 5.812449823017232,
+   "total_iqr_s": [
+    5.776842891529668,
+    5.942004717013333
+   ],
+   "realtime_factor": 51.61334878315914,
+   "frames": 6000
+  },
+  "all_normal/sim120_rec60": {
+   "n": 5,
+   "simulate_median_s": 6.4015366829698905,
+   "write_median_s": 1.075187571987044,
+   "total_median_s": 7.464770117017906,
+   "total_iqr_s": [
+    7.100412488478469,
+    8.083717762521701
+   ],
+   "realtime_factor": 40.188779466372466,
+   "frames": 18000
+  },
+  "zoo2_lobby/20fps": {
+   "n": 10,
+   "simulate_median_s": 1.156310939026298,
+   "write_median_s": 0.3314545214816462,
+   "total_median_s": 1.4811686804750934,
+   "total_iqr_s": [
+    1.397074312742916,
+    1.6026121369795874
+   ],
+   "realtime_factor": 202.54276501699542,
+   "frames": 6000
+  },
+  "zoo2_lobby/sim120_rec20": {
+   "n": 5,
+   "simulate_median_s": 7.95661115803523,
+   "write_median_s": 0.43537887500133365,
+   "total_median_s": 8.41531508701155,
+   "total_iqr_s": [
+    6.692661641020095,
+    8.625835499464301
+   ],
+   "realtime_factor": 35.64928905193687,
+   "frames": 6000
+  },
+  "zoo2_lobby/sim120_rec60": {
+   "n": 5,
+   "simulate_median_s": 7.156286284967791,
+   "write_median_s": 0.9862185080419295,
+   "total_median_s": 8.102565317996778,
+   "total_iqr_s": [
+    7.845729716005735,
+    8.322760388982715
+   ],
+   "realtime_factor": 37.02531090167996,
+   "frames": 18000
+  },
+  "zoo2_bedlam/20fps": {
+   "n": 10,
+   "simulate_median_s": 1.1550642439979129,
+   "write_median_s": 0.34678040398284793,
+   "total_median_s": 1.4981501900183503,
+   "total_iqr_s": [
+    1.4618467187247006,
+    1.5314878107601544
+   ],
+   "realtime_factor": 200.24694586617207,
+   "frames": 6000
+  },
+  "zoo2_bedlam/sim120_rec20": {
+   "n": 5,
+   "simulate_median_s": 6.157063192978967,
+   "write_median_s": 0.3532639829791151,
+   "total_median_s": 6.510327175958082,
+   "total_iqr_s": [
+    6.104200778005179,
+    6.556282148521859
+   ],
+   "realtime_factor": 46.080633413919166,
+   "frames": 6000
+  },
+  "zoo2_bedlam/sim120_rec60": {
+   "n": 5,
+   "simulate_median_s": 6.559810762992129,
+   "write_median_s": 1.0163217269582674,
+   "total_median_s": 7.62349568400532,
+   "total_iqr_s": [
+    7.3517431739892345,
+    7.749213909526588
+   ],
+   "realtime_factor": 39.35202595174587,
+   "frames": 18000
+  }
+ },
+ "loadavg_end": [
+  43.87939453125,
+  44.67919921875,
+  48.7734375
+ ]
+}

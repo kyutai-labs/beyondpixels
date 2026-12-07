@@ -1,0 +1,65 @@
+defaults:
+  - model: video_neural_renderer
+  - dataset: role_multi_260605_576p_20fps
+  - _self_
+
+wandb:
+  entity: null  # your W&B entity (or WANDB_ENTITY)
+  project: neural_renderer
+  name: video-neural-renderer
+  group: video_neural_renderer
+  mode: ${oc.env:WANDB_MODE,offline}  # online / offline / disabled
+
+run:
+  seed: 28
+  steps: 250_001
+  batch_size: 3
+  compile: true
+  checkpoint_every: "10%"
+  checkpoint_keep_recent: 1
+  checkpoint_keep_permanent_every: "25%"
+  log_every: "0.5%"
+  output_dir: ""
+  continue_from: null
+
+dataloader:
+  num_workers: 4
+  prefetch_factor: 2
+  num_frames: 40
+  clips_per_recording: 8
+  shuffle_buffer_size: 64 # undecoded clip windows in the shuffle pool
+  max_concurrent_threads: 2
+
+validation:
+  batch_size: null
+  val_every: "1%"
+  val_first: true
+  val_n_batches: 32
+
+metrics:
+  metrics_every: "10%"
+  metrics_first: false
+  batch_size: 3
+  n_frames: 50_000 # generated (post-context) frames per metrics pass, across all ranks
+  clips_per_recording: 8
+  shuffle_buffer_size: 8
+  viz_n_samples: 4
+  rollout_context: 80 # 4 s prompt ...
+  rollout_generate: 240 # ... then 12 s unrolled with the kv-cache
+  decoder_context: 16 # latents re-decoded per frame in streamed rollouts (serving pattern)
+  # Decode each frame once through a sliding temporal kv-cache of decoder_context - 1 frames
+  # instead of re-decoding the window: ~decoder_context x fewer decoder FLOPs, but a cached
+  # frame's keys carry its own past (a receptive field the decoder was not trained with).
+  decoder_kv_cache: false
+
+optim:
+  model_ema_decay: 0.9999
+  optimizer:
+    lr: 1e-4
+    betas: [0.9, 0.99]
+    weight_decay: 0.1
+  scheduler:
+    warmup_steps: 1000
+    constant_steps: 0 # with decay_steps 0 the lr stays flat at base lr after warmup
+    decay_steps: 0
+    min_lr: 1e-6

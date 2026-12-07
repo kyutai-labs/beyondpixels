@@ -1,0 +1,66 @@
+architecture:
+  _target_: dual_stream.model.DualStreamModel
+  config:
+    _target_: dual_stream.model.DualStreamConfig
+    codec_checkpoint: ${oc.env:CKPT_ROOT,checkpoints}/codec
+    stats_path: ${oc.env:DATA_ROOT,data}/role_multi_physics_merged/physical_state_stats_v2.safetensors
+    # `std` whitens each column to unit variance, which is what the state stream needs to be a
+    # flow-matching target: under `bounded` the median column uses only ~0.68 of [-1, 1] and 18
+    # of 121 use under a quarter, so their signal would sit under the noise. state_flow_clip
+    # handles what `std` costs in return -- the heavy tails.
+    normalization: std
+    state_flow_clip: 4.0
+    # What the state stream flow-matches over: the state (`absolute`) or the step from the
+    # previous frame under the delta statistics (`relative`, which also hands each state token
+    # the clean previous state to step from).
+    state_representation: absolute
+    # Whether a state token also carries the clean previous state, and on what fraction of clips
+    # that anchor is masked to zero so the stream still works without one. Orthogonal to
+    # state_representation: `relative` wants the anchor and a dropout of 0, `absolute` can take
+    # it as an optional hint.
+    state_anchor: false
+    state_anchor_dropout: 0.0
+    state_anchor_noise: 0.0  # training-only anchor noise, per-clip sigma ~ U(0, this)
+    # Rotate the state tokens' keys in the video's state cross-attention by the anchor's locations.
+    state_anchor_position_rope: false
+    exclude_physical_states: [cars.player_id, cars.is_local]
+    # Whose controls condition the model: "none" is the actionless model, "ego" the recording's
+    # local player -- the same single-player conditioning the video world model runs with. The
+    # action vocabulary comes from the dataset config either way.
+    action_conditioning: none
+    actions: ${dataset.actions}
+    dropout_action_prob: 0.1
+    n_players: ${dataset.n_players}
+    state_schema: rocket_league  # data.physical_states schema (vizdoom_v1: sweeps/vizdoom/_vizdoom.py)
+    video_size: null  # [height, width] to run the codec at; null = its training size
+    maps: ${dataset.maps}
+    # The frame rate the clips are subsampled to, and so also the rate of the action stream
+    # and of the logged rollout videos. The source recordings are 20 fps. The model's own frame
+    # is the codec's latent frame: with a temporally downsampling codec the state stream runs
+    # at fps / temporal_downsampling, one state per latent, and the actions are pooled per latent.
+    fps: 20
+    hidden_dim: 1536
+    n_head: 16
+    n_kv_head: 4
+    n_layers: 16
+    time_attention_every: 4
+    attention_gating: false # sigmoid output gate on every self-attention, the video world model's
+    attention_context: 2 # in latent frames; also sets the rollout kv-cache: attention_context - 1 past frames
+    state_attention_every: 1
+    # The state stream: 6 tokens per frame, so its FLOPs are noise but its parameters are not.
+    # Half width keeps it to ~85M on top of the video stream instead of ~330M.
+    state_hidden_dim: 512
+    state_n_head: null # null means n_head
+    state_loss_weight: 1.0
+    # How much training each inference mode gets, in MODES order: (predict_video,
+    # predict_state, predict_joint). A teacher-forced stream is dropped from its own loss, so
+    # this also sets how much data each objective sees -- the video loss gets predict_video +
+    # predict_joint, the state loss gets predict_state + predict_joint. (1, 0, 0) is the
+    # state-conditioned renderer this model grew out of.
+    mode_weights: [0.3, 0.3, 0.4]
+    cfg_scale: 2.0 # guides tau_state=1 against tau_state=0; no null token set any more
+    noise_level: 0.2 # inference only: tau = 1 - noise_level for the video cache write
+    state_noise_level: 0.2 # ... and for the state cache write
+    activation_checkpointing: false
+    n_sampling_steps: 10
+    schedule_type: linear

@@ -1,0 +1,35 @@
+_target_: training.validation.eval_pipeline.WmMetricsConfig
+
+# No video is decoded here, so the rollout can run at a real batch size. The pass itself is
+# the whole test split, once, in index order - there is no sample count to set.
+batch_size: 64
+seed: 42
+# Sampling knobs applied onto the checkpoint's model config, e.g. {cfg_scale: 1.5}: for
+# re-scoring one checkpoint under several inference settings, empty in training-time evals.
+inference: {}
+# Opt-in torch.compile mode for the rollout's denoise step ("reduce-overhead" = CUDA graphs);
+# null = eager, the paper's numbers. Not bit-identical: Inductor's float tolerance.
+compile_mode: null
+
+# resources
+num_nodes: 1
+num_gpus: 8
+num_cpus_per_gpu: 24
+partition: ${oc.env:PARTITION,gpu}
+
+# Cross-evaluation (MetricConfig): score on another split, and write the metrics to a json.
+# Declared here because hydra validates an override against this node in struct mode.
+test_index: null
+output_json: null
+
+# will be auto-overridden
+checkpoint: null
+output_dir: null
+database_path: null
+wandb_train_entity: null
+wandb_train_project: null
+wandb_train_group: null
+wandb_train_id: null
+wandb_train_steps: 0
+wandb_run_name: null
+wandb_mode: ${oc.env:WANDB_MODE,offline}

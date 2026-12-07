@@ -1,0 +1,77 @@
+defaults:
+  - self_forcing@run.self_forcing: context
+  - _self_
+  - model: latent_world_model
+  # The paper's corpus (Rocket Science, 576p 20 fps); the model sees it at 512x288, see the codec config.
+  - dataset: role_multi_260605_576p_20fps
+  - eval: eval_world_model
+
+wandb:
+  entity: null  # your W&B entity (or WANDB_ENTITY)
+  project: world_model
+  name: baseline
+  group: baseline
+  mode: ${oc.env:WANDB_MODE,offline}  # online / offline / disabled
+
+run:
+  seed: 28
+  steps: 250_001 # +1 at the end to make sure evals run in the last step () 
+  batch_size: 1
+  train_set_proportion: 0.995
+  checkpoint_every: "10%"
+  checkpoint_keep_recent: 1
+  checkpoint_keep_permanent_every: -1
+  log_every: "1%"
+  output_dir: ""
+  compile: true
+  # For crash recovery. Optional path or W&B URL to resume full training state from.
+  # Also continues the step counter.
+  continue_from: null
+  # For fine-tuning. Optional path or W&B URL to warm-start from, uses the weights
+  # but optimizer/schedulers/step start fresh. Good for fine-tuning on a different dataset etc.
+  # Mutually exclusive with continue_from.
+  finetune_from: null
+
+dataloader:
+  # We have 224 CPUs = 28 per GPU on our 8xH100 training machine
+  num_workers: 6
+  max_concurrent_threads: 4
+  prefetch_factor: 2
+  clips_per_recording: null # windows drawn per recording, null = every one
+  shuffle_buffer_size: 100 # undecoded clip windows in the shuffle pool
+
+validation:
+  batch_size: null  # null to use same batch size as training
+  val_every: "2%"
+  val_first: true
+  val_n_samples: 1024
+  downstream_val_every: "10%"
+
+# The renderer's rollout metrics (neural_renderer.metrics), on its loader and at its
+# settings, so a world model and a renderer are scored on the same clips by the same code;
+# the cadence is validation.downstream_val_every, the sampler eval.world_model_metrics.inference.
+metrics:
+  metrics_first: false
+  batch_size: 3
+  n_frames: 50_000 # generated (post-context) frames per metrics pass, across all ranks
+  clips_per_recording: 8
+  shuffle_buffer_size: 8
+  viz_n_samples: 4
+  rollout_context: 80 # 4 s prompt ...
+  rollout_generate: 240 # ... then 12 s unrolled with the kv-cache
+  decoder_context: 16 # latents re-decoded per frame in streamed rollouts (serving pattern)
+  exclude_physical_states: [cars.player_id, cars.is_local] # the renderer's state layout
+  clips: null # a clip list (e.g. test: Table 1's 240 windows) instead of drawn clips
+  seed: 0 # sampling seed under a clip list, seeded per batch like the standalone eval
+
+optim:
+  optimizer:
+    lr: 1e-4
+    betas: [0.9, 0.99]
+    weight_decay: 0.1
+  scheduler:
+    warmup_steps: 1000
+    constant_steps: 0
+    decay_steps: 0
+    min_lr: 1e-6
+  model_ema_decay: 0.9999  # 0.0 to disable

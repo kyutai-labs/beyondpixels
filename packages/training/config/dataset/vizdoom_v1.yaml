@@ -1,0 +1,51 @@
+# ViZDoom deathmatch, paired (vizdoom-feasibility ego/generate.py + ego/pack.py): one ego
+# perspective per 10-min episode, 320x240 RGB with the HUD, 17.5 fps, vs 4-8 engine bots on 14
+# curated Freedoom2 maps. States: data.physical_states.VIZDOOM_V1 (fixed slots: ego HUD state,
+# 9 players with the ego in slot 0, 12 projectiles, the 8 nearest items).
+defaults:
+  - /actions@actions: vizdoom_v1
+  - _self_
+
+state_schema: vizdoom_v1
+# The recordings are read as if they were 20 fps (they are 17.5): every native frame is one
+# frame of a model at fps 20, every other one at 10 (the transition model). The models only
+# count frames, so the one effect is the temporal RoPE's period in "seconds" (x 20/17.5).
+nominal_fps: 20
+# Perspectives per recording (the loaders' n_players); the models' n_players is the number of
+# player SLOTS in the state, n_player_slots.
+n_players: 1
+n_player_slots: 9
+# The codec's frame size for this data: 4:3 at 288 x 384, a 9 x 12 latent grid (/32).
+render_height: 288
+render_width: 384
+
+# Map order = map_id. The curated deathmatch set (vizdoom-feasibility ego/sfenv.py MAPS_ALL).
+maps:
+  - map01
+  - map02
+  - map04
+  - map05
+  - map06
+  - map07
+  - map08
+  - map09
+  - map10
+  - map13
+  - map14
+  - map15
+  - map17
+  - map25
+
+train_webdataset_index: ${oc.env:VIZDOOM_DATA,${oc.env:DATA_ROOT,data}/vizdoom_v1}/vizdoom_v1_train/index.json
+val_webdataset_index: ${oc.env:VIZDOOM_DATA,${oc.env:DATA_ROOT,data}/vizdoom_v1}/vizdoom_v1_val/index.json
+test_webdataset_index: ${oc.env:VIZDOOM_DATA,${oc.env:DATA_ROOT,data}/vizdoom_v1}/vizdoom_v1_test/index.json
+
+train_latents_dir: null
+test_latents_dir: null
+
+with_audio: false
+# No replays in Doom: nothing to cut.
+omit_replays: false
+
+actions:
+  target_fps: 20

@@ -1,0 +1,62 @@
+# Appendix H.3: the dual-stream model trained on paired and state-only data at once.
+#
+# Training interleaves the sources per batch (dual_stream.data.MixedClipLoader); validation and
+# the rollout metrics stay on the paired corpus's test split, unmixed, as for every other run.
+#
+#   paired      role_multi_260605_576p_20fps_physics_train_label_v4   61,608 clips   20 fps
+#   state_only  rolesynth/ability_magnet_duel (RoLeSynth v7)          22,608 clips   20 fps
+#   state_only  rolesynth/ability_hover_duel  (RoLeSynth v7)          22,880 clips   20 fps
+#
+# The released duels are engine v7 with the same magnet_duel / hover_duel profiles; the App. H.3
+# models were trained on the older v2 duels (22,700 / 22,816 clips).
+#
+# The state-only sources are the RoLeSynth ability duels: behaviour the corpus cannot contain
+# (the MagnetKey / HoverKey abilities, Appendix H.1).
+defaults:
+  # 21 keys: the corpus's 19 plus rlsynth's MagnetKey and HoverKey, appended so every corpus
+  # column keeps its index. `parse_key_presses` drops any key not listed, so under the 19-key
+  # vocabulary the ability presses vanish and the ability reads as unexplained physics.
+  - /actions@actions: rocket_league_v3_abilities
+  - _self_
+
+n_players: 4
+with_audio: false # unread (no loader reads audio); kept as the saved run configs have it
+omit_replays: true  # the paired corpus's goal replays (the rlsynth sources override it)
+
+# Validation and rollout metrics: the paired corpus, as role_multi_260605_576p_20fps.
+train_webdataset_index: "${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_train_label_v4/index.json"
+test_webdataset_index: "${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_test_label_v4/index.json"
+train_latents_dir: null
+test_latents_dir: null
+
+maps:
+  - CHN_Stadium_P
+  - cs_p
+  - outlaw_p
+  - rlsynth  # the synthetic sources: physics, no renderer, no real arena
+  - unknown  # unused; kept so the map vocabulary matches the trained models
+
+mix_sources:
+  - index_path: ${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_train_label_v4/index.json
+    modality: paired
+  # rlsynth writes `CHN_Stadium_P` as an arena label but renders nothing, so it gets its own
+  # bucket. The map token is also the one input that can tell the model that rlsynth presses
+  # LShiftKey / Space where the corpus presses LButton / RButton for boost / jump.
+  - index_path: ${oc.env:DATA_ROOT,data}/rolesynth/ability_magnet_duel/index.json
+    modality: state_only
+    map_override: rlsynth
+    omit_replays: false  # synthetic matches have no replays to cut
+    num_workers: 2
+  - index_path: ${oc.env:DATA_ROOT,data}/rolesynth/ability_hover_duel/index.json
+    modality: state_only
+    map_override: rlsynth
+    omit_replays: false
+    num_workers: 2
+
+
+# One weight per entry of `mix_sources`; overridden per arm. The paired seat is a floor of one
+# clip per batch (see `mix_schedule`), so at batch 3 [1, 1, 1] is the most unpaired a mix gets.
+mix_weights: [1, 1, 1]
+
+actions:
+  target_fps: 20  # Override from the default 30 fps

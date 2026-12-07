@@ -1,0 +1,31 @@
+defaults:
+  - _self_
+
+eval_pipeline:
+  database_path: "eval_metrics.db"
+
+  # This will be automatically set
+  checkpoint: null
+  wandb_train_entity: null
+  wandb_train_project: null
+  wandb_train_group: null
+  wandb_train_id: null
+
+# The sampler the world model's rollout metrics unroll it with (`inference`, read by
+# train_world_model.py and eval_physical_wm_renderer.py; unlisted fields keep the
+# WorldModelInferenceConfig defaults). The other fields are read by nothing; they stay so the
+# composed config is the one the paper's VWM run saved.
+world_model_metrics:
+  _target_: training.validation.world_model_metrics.WorldModelMetricsConfig
+  inference:
+    schedule_type: "linear"
+    noise_level: 0.0 # cache the finished frame clean; null merges that pass into the last step
+  num_samples: 2048
+  per_device_batch_size: ${run.batch_size}
+  num_unrolled_frames: 120
+  drift_metric_frames: 20
+  fdd_slice_frames: 20
+  eval_temporal_downsampling: null
+  compile: ${run.compile}
+  dino_max_chunk_size: 128
+  num_viz_samples: 8

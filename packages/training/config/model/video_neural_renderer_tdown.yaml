@@ -1,0 +1,39 @@
+# The renderer on the base tdown codec: the physical states arrive at the video's 20 fps and
+# condition latents at 10 fps (each latent frame cross-attends to the entity tokens of both
+# its video frames, marked by a sub-frame embedding), which the codec decoder expands back
+# to 20 fps. Its latent stream runs at the rate of the 10 fps renderer baseline, so the
+# temporal context is that baseline's: 40 latent frames, 4 seconds.
+architecture:
+  _target_: neural_renderer.video_model.VideoNeuralRenderer
+  config:
+    _target_: neural_renderer.video_model.VideoNeuralRendererConfig
+    codec_checkpoint: ${oc.env:CKPT_ROOT,checkpoints}/codec
+    stats_path: ${oc.env:DATA_ROOT,data}/role_multi_physics_merged/physical_state_stats_v2.safetensors
+    exclude_physical_states: [cars.player_id, cars.is_local]
+    n_players: ${dataset.n_players}
+    state_schema: rocket_league  # data.physical_states schema (vizdoom_v1: sweeps/vizdoom/_vizdoom.py)
+    video_size: null  # [height, width] to run the codec at; null = its training size
+    maps: ${dataset.maps}
+    fps: 20
+    states_fps: null # states at a lower rate than the video, the last of each group held
+    hidden_dim: 1536
+    n_head: 16
+    n_kv_head: 4
+    n_layers: 16
+    time_attention_every: 4
+    attention_context: 40 # latent frames (4 s); also the rollout kv-cache, minus one
+    state_attention_every: 1
+    state_position_rope: true
+    # true narrows the phase to the ego car: only its key rotates and only its own
+    # location leaves the token, the rest keep theirs as key/value content.
+    state_position_rope_ego_only: false
+    state_position_rope_ball: false
+    # true also feeds each frame the previous frame's clean latent through a projection of
+    # its own; the rollout feeds back the frame it has just finished.
+    use_clean_past: false
+    dropout_state_prob: 0.1
+    cfg_scale: 2.0
+    noise_level: 0 # inference only: tau = 1 - noise_level for the cache write; 0 caches clean
+    activation_checkpointing: false
+    n_sampling_steps: 10
+    schedule_type: linear

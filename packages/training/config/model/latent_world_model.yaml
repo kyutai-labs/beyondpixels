@@ -1,0 +1,48 @@
+defaults:
+  - latent_world_model@architecture.config: 1b
+
+architecture:
+  _target_: world_model.latent_world_model.LatentWorldModel
+
+  config:
+    _target_: world_model.latent_world_model.LatentWorldModelConfig
+
+    # Forward the action config from the dataset to here
+    actions: ${dataset.actions}
+
+    video:
+      _target_: ml_utils.utils.ImageConfig
+      height: 288
+      width: 512
+      channels: 3
+      timesteps: 40
+      fps: 10
+
+    codec_checkpoint: "${oc.env:CKPT_ROOT,checkpoints}/codec"
+
+    attention_gating: True
+    attention_context: null
+    actions_fps: null # actions at a lower rate than recorded, the last of each group held
+
+    n_context_frames: 39 # only used during inference
+    dropout_action_prob: 0.1
+    learned_temporal_pool: True
+    causal: True
+    activation_checkpointing: False
+    # Condition each denoising step on the clean latents of the previous frames.
+    # Avoids the train-inference mismatch in diffusion forcing.
+    use_clean_past: true
+
+    # Options of removed features, at the values that switched them off (see
+    # LatentWorldModelConfig): they stay so the composed config is the one the paper run saved.
+    latent_mean_std: null
+    positional_encoding: "rope"
+    spatial_positional_encoding: "rope"
+    patch_size: 1
+    n_register_tokens: 0
+    dropout_action_per_player: false
+    action_subset_drop_prob: 0.5
+    use_codec_posterior_mean: True
+    ada_attn_ln: True
+    psd_loss_prob: 0.0
+    psd_weight: 0.0

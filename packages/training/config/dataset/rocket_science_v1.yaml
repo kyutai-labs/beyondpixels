@@ -1,0 +1,32 @@
+# The public kyutai/rocket-science release (huggingface.co/datasets/kyutai/rocket-science),
+# converted with packages/data/scripts/format_rocket_science_to_webdataset.py into the same
+# layout as role_multi_260605_576p_20fps: the same matches and physics, re-encoded from the
+# release's 720p AV1 chunks. Its test split is the internal test split, resharded one match per
+# shard (reshard_one_match_per_shard.py) so that every rank gets data.
+defaults:
+  - /actions@actions: rocket_league_v2
+  - _self_
+
+n_players: 4
+
+# Arenas in the data, in a fixed order: a clip's map_id is its arena's index in this list.
+maps:
+  - CHN_Stadium_P
+  - cs_p
+  - outlaw_p
+
+train_webdataset_index: "${oc.env:DATA_ROOT,data}/rocket_science_v1/train/index.json"
+test_webdataset_index: "${oc.env:DATA_ROOT,data}/rocket_science_v1/test_by_match/index.json"
+
+train_latents_dir: null
+test_latents_dir: null
+
+with_audio: false # unread (no loader reads audio); kept as the saved run configs have it
+
+# Cut goal replays (~24% of frames): their physical state is frozen at the goal while the video
+# plays replay footage, so state and pixels disagree. The timeline is compacted as if the replay
+# never happened.
+omit_replays: true
+
+actions:
+  target_fps: 20  # Override from the default 30 fps

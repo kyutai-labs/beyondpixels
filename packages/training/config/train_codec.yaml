@@ -1,0 +1,72 @@
+defaults:
+  - _self_
+  # The 576p corpus, seen at the codec's 512x288 (see the model config)
+  - dataset: role_multi_260605_576p_20fps
+  - model: raev2_codec_tdown
+  - eval: eval_codec
+
+wandb:
+  entity: null  # your W&B entity (or WANDB_ENTITY)
+  project: video_codec
+  name: baseline
+  group: baseline
+  mode: ${oc.env:WANDB_MODE,offline}  # online / offline / disabled
+  remove_old_runs: false
+
+run:
+  seed: 28
+  steps: 250_001
+  batch_size: 4
+  # Run each batch as this many forward/backward slices with gradients accumulated: same
+  # samples and global batch, less activation memory (e.g. 2 lets the decoder skip activation
+  # checkpointing at batch_size 4).
+  micro_batches: 1
+  train_set_proportion: 0.995
+  checkpoint_every: "5%"
+  checkpoint_keep_recent: 1
+  checkpoint_keep_permanent_every: -1
+  log_every: "1%"
+  output_dir: "train_codec_logs"
+  compile: true
+  # torch.compile mode for the model and adversaries, e.g. max-autotune-no-cudagraphs (minutes
+  # more compile time, faster kernels); null is the default mode.
+  compile_mode: null
+  # For crash recovery. Optional path or W&B URL to resume full training state from.
+  # Also continues the step counter.
+  continue_from: null
+  # Train a decoder on a frozen encoder: optional path or W&B URL of the codec whose encoder
+  # this run holds fixed (and whose precomputed latents dataset.*_latents_dir points at).
+  frozen_encoder_from: null
+  # For fine-tuning. Optional path or W&B URL to warm-start from, uses the weights
+  # but optimizer/schedulers/step start fresh. Good for fine-tuning on a different dataset etc.
+  # Mutually exclusive with continue_from.
+  finetune_from: null
+  # When estimating the mean and variance of the latents, use an exponential moving average with this decay rate
+  latents_ema_decay: 0.99
+
+dataloader:
+  # We have 224 CPUs = 28 per GPU on our 8xH100 training machine
+  num_workers: 6
+  max_concurrent_threads: 4
+
+validation:
+  batch_size: null # null to use same batch size as training
+  val_first: true
+  val_n_samples: 1024
+  # Lighter eval e.g. PSNR
+  val_every: "2%"
+  # Heavier eval that requires launching extra jobs
+  # the corresponding eval metrics are configured in eval_codec.yaml
+  downstream_val_every: "5%"
+
+optim:
+  optimizer:
+    lr: 1e-4
+    betas: [0.9, 0.95]
+    weight_decay: 0.1
+  scheduler:
+    warmup_steps: 1000
+    constant_steps: 0
+    decay_steps: 249_000  # 0 to disable cosine decay; otherwise should be ~run.steps - warmup_steps
+    min_lr: 1e-6
+  model_ema_decay: 0.9999 # 0.0 to disable

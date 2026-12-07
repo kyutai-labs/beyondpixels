@@ -1,0 +1,10 @@
+{"note": "codec-only data (gen_seed 900): source policies at the 320 render (not fine-tuned) + scripted; visual diversity only",
+ "mix": [
+ {"name": "r2_late", "kind": "sf", "ckpt": "ego_sf2/train_dir/r2_all_aggr/checkpoint_p0/milestones/checkpoint_000797964_3268460544.pth", "weight": 2, "eps": 0.05},
+ {"name": "r2_mid", "kind": "sf", "ckpt": "ego_sf2/train_dir/r2_all_aggr/checkpoint_p0/milestones/checkpoint_000364541_1493159936.pth", "weight": 1, "eps": 0.05},
+ {"name": "r0_late", "kind": "sf", "ckpt": "ego_sf2/train_dir/r0_all_default/checkpoint_p0/milestones/checkpoint_000925614_3791314944.pth", "weight": 1, "eps": 0.05},
+ {"name": "r3_late", "kind": "sf", "ckpt": "ego_sf2/train_dir/r3_all_survivor/checkpoint_p0/milestones/checkpoint_000826516_3385409536.pth", "weight": 1, "eps": 0.05},
+ {"name": "r6_late", "kind": "sf", "ckpt": "ego_sf2/train_dir/r6_all_explorer/checkpoint_p0/milestones/checkpoint_000816880_3345940480.pth", "weight": 1, "eps": 0.05},
+ {"name": "heur_default", "kind": "scripted", "params": {}, "weight": 2},
+ {"name": "heur_aggr", "kind": "scripted", "params": {"aggr": 1.0, "strafe": 0.8, "turn_noise": 0.05}, "weight": 2}
+]}

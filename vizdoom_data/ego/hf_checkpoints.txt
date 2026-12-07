@@ -1,0 +1,5 @@
+# Released Sample Factory deathmatch-vs-bots checkpoints used in the smoke test (downloaded to hf_ckpt/, gitignored).
+# repo@commit  file  sha256   (pickle audited with pickletools: only OrderedDict, torch._utils._rebuild_tensor_v2,
+# torch Float/DoubleStorage, numpy scalar/dtype, _codecs.encode; loaded with torch.load(weights_only=True))
+andrewzhang505/doom_deathmatch_bots@afc368f4045bc785f187cb970dd5b3a069bff0c8  checkpoint_p0/best_000484861_1985990656_reward_91.672.pth  e4bdd4ffcc5505eb1f9be3aeaa228a4c5f805c013dd07273634ea9d29c6d4bdf  -> hf_ckpt/az/ckpt.pth
+edbeeching/doom_deathmatch_bots_2222@3a84930d6016804b19ee083b8e6c082cfd93c1bf  checkpoint_p0/best_000270111_2212749312_reward_93.067.pth  03102e246618fa121bb27386f9caad121aa2c0ec0015090c07041638cc239709  -> hf_ckpt/eb2222/ckpt.pth

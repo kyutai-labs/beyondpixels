@@ -1,0 +1,9 @@
+# Codec-only ViZDoom episodes (vizdoom-feasibility generate.py --gen_seed 900, ego/ego_mix_codec.json):
+# disjoint from vizdoom_v1's episodes, used only to fine-tune the codec on Doom frames.
+defaults:
+  - vizdoom_v1
+  - _self_
+
+train_webdataset_index: ${oc.env:VIZDOOM_DATA,${oc.env:DATA_ROOT,data}/vizdoom_v1}/vizdoom_codec_train/index.json
+val_webdataset_index: null
+test_webdataset_index: ${oc.env:VIZDOOM_DATA,${oc.env:DATA_ROOT,data}/vizdoom_v1}/vizdoom_codec_test/index.json

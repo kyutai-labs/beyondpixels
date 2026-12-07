@@ -1,0 +1,92 @@
+defaults:
+  - self_forcing@run.self_forcing: through
+  - model: physical_world_model
+  - dataset: role_multi_260605_576p_20fps
+  - eval: eval_physical_wm
+  - _self_
+
+wandb:
+  entity: null  # your W&B entity (or WANDB_ENTITY)
+  project: physical_world_model
+  name: physical-wm
+  group: physical_world_model
+  mode: ${oc.env:WANDB_MODE,offline}  # online / offline / disabled
+
+run:
+  seed: 28
+  steps: 500_001
+  # MATCHES per GPU = training samples per GPU step; the dataloader yields 4x this many rows
+  # (the perspectives), and the model trains one sample per match
+  batch_size: 1
+  compile: true # Training forward only; the rollout stays eager
+  checkpoint_every: "5%"
+  checkpoint_keep_recent: 1
+  checkpoint_keep_permanent_every: -1
+  log_every: "1%"
+  # > 0: the per-GPU batch doubles from batch_size / 8 to batch_size in four equal phases
+  # over this many steps, lr scaled by sqrt(B / B_target) alongside.
+  batch_rampup_steps: 0
+  # Draw a random symmetry of the match per training sample: car slot order, car colours,
+  # pitch mirrored across x and/or y (physical_world_model.augment). "half_turn": only the half
+  # turn (teams swap ends, slots and colours), canonical slot order kept
+  augment: false
+  output_dir: ""
+  continue_from: null
+  # Weights only, from a checkpoint.pth or a checkpoint-{step}/ dir -- unlike `continue_from`,
+  # training starts fresh at step 0 with no optimizer/scheduler/EMA state carried over. See
+  # scripts/train_physical_world_model.py.
+  finetune_from: null
+  # Self-forcing is run.self_forcing (config/self_forcing/through.yaml). These flat keys are
+  # its older spelling, still honoured when run.self_forcing.steps is 0.
+  unroll_steps: 0
+  unroll_weight: 1.0
+  unroll_grad: all # or last_step: autograd through each frame's last sampler step only
+
+# Parsing a match costs ~0.4s and then its ~110 windows are nearly free, so throughput is
+# workers x (windows per parse): 24 workers fit the 28-CPU/GPU allocation, and the deeper
+# prefetch smooths the per-match burstiness.
+dataloader:
+  num_workers: 24
+  prefetch_factor: 4
+
+validation:
+  batch_size: null # In matches; null = run.batch_size
+  val_every: "2%"
+  val_first: true
+  val_n_batches: 16
+
+# Combined WM->renderer metrics: not computed in the training loop, but by separate
+# 8-GPU jobs the trainer submits for the latest checkpoint every metrics_every
+# (see eval/eval_physical_wm.yaml); everything below configures those jobs via the saved
+# config. metrics_every should align with run.checkpoint_every so each job gets a fresh
+# checkpoint. Every job logs metrics_wm and the radar rollout videos; the renderer pass
+# (metrics_video + pixel rollout videos) only runs every video_every and at the final
+# checkpoint (eval_pipeline video_metrics: null).
+metrics:
+  metrics_every: "5%"
+  downstream_eval: true # false: submit no eval jobs (no renderer for this data yet)
+  video_every: "25%"
+  # Frozen pretrained renderer whose pixel metrics score the WM rollouts (any
+  # resolve_checkpoint form: W&B URL, run dir or checkpoint path)
+  renderer_checkpoint: ${oc.env:CKPT_ROOT,checkpoints}/renderer_ego_ball_rope
+  batch_size: 3 # Clips per GPU per renderer batch
+  clips_per_recording: 8
+  shuffle_buffer_size: 8
+  viz_n_samples: 4
+  rollout_context: 80 # 4 s prompt ...
+  rollout_generate: 240 # ... then 12 s unrolled with the kv-cache
+  decoder_context: 16 # latents re-decoded per frame in streamed rollouts (serving pattern)
+  decoder_kv_cache: false # see train_video_neural_renderer.yaml
+
+optim:
+  name: adamw # or muon: 2D hidden matrices on Muon, the rest (+ head) on embedded AdamW
+  model_ema_decay: 0.9999
+  optimizer:
+    lr: 1e-4
+    betas: [0.9, 0.99]
+    weight_decay: 0.1
+  scheduler:
+    warmup_steps: 1000
+    constant_steps: 0
+    decay_steps: 0 # Warmup then constant
+    min_lr: 1e-6

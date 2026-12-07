@@ -1,0 +1,35 @@
+[project]
+name = "physical-world-model"
+version = "0.1.0"
+description = "Standalone world model over Rocket League physical states (no pixels)"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "omegaconf",
+    "pillow",
+    "pydantic>=2.11.7",
+    "safetensors>=0.7.0",
+    "torch==2.8.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/physical_world_model"]
+
+[tool.uv.sources]
+data = { path = "../data", editable = true }
+ml-utils = { path = "../ml_utils", editable = true }
+training = { path = "../training", editable = true }
+world-model = { path = "../world_model", editable = true }
+
+[tool.pyright]
+exclude = [
+    "**/__pycache__",
+    "**/.*",
+]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"

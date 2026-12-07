@@ -1,0 +1,20 @@
+# DSWM supervision sweep (sweeps/paper/supervision_sweep.py): the paired corpus split by match
+# (scripts/split_index_by_match.py) into two sources, each given its own modality, mixed with
+# no paired floor (dual_stream.data.free_schedule). The latents of role_multi_260605_576p_20fps
+# serve both sides; validation and rollout metrics stay on the paired test split.
+defaults:
+  - role_multi_260605_576p_20fps
+  - _self_
+
+split_lo: ???   # index.json of the first source
+split_hi: ???   # index.json of the second source
+lo_modality: ???
+hi_modality: ???
+
+mix_sources:
+  - index_path: ${dataset.split_lo}
+    modality: ${dataset.lo_modality}
+  - index_path: ${dataset.split_hi}
+    modality: ${dataset.hi_modality}
+mix_weights: ???
+mix_paired_floor: false

@@ -1,0 +1,24 @@
+[project]
+name = "rlsynth"
+version = "0.1.0"
+description = "RoLeSynth: a lightweight rule-based Rocket League game-state simulator and its data engine"
+requires-python = ">=3.10"
+# Standard library only, on purpose: generation runs on CPU nodes with a bare python3.
+dependencies = []
+
+[project.optional-dependencies]
+# Appendix G.2 only: RocketSim, the community's MIT reimplementation of the game physics, as an
+# independent reference engine (scripts/rocketsim_validation/). A prebuilt abi3 wheel from PyPI
+# (`rocketsim`, mtheall's Python bindings); nothing is vendored. It ships no arena meshes, and
+# none are needed: the validation builds a flat arena from a stub mesh it writes itself.
+rocketsim = ["rocketsim==2.2.1", "numpy"]
+
+[project.scripts]
+rlsynth = "rlsynth.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rlsynth"]

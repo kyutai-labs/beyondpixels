@@ -1,0 +1,19 @@
+{"note": "vizdoom_v1 ego mix (phase 1, 2026-11-30). All SF policies fine-tuned at the 320x240 render (ego_ft320). frags/10 min vs 6 bots in comments come from ego_survey/ft320_v2 + ft320_final + ft320_last (2 seeds x 14 maps).",
+ "mix": [
+ {"name": "f2_late",      "kind": "sf", "ckpt": "ego_ft320/train_dir/f2_aggr_late/checkpoint_p0/milestones/checkpoint_000840310_3441909760.pth",     "weight": 0.14, "eps": 0.02, "frags10": 7.5},
+ {"name": "f2_m48",       "kind": "sf", "ckpt": "ego_ft320/train_dir/f2_aggr_m48/checkpoint_p0/milestones/checkpoint_000462627_1894920192.pth",      "weight": 0.10, "eps": 0.02, "frags10": 4.9},
+ {"name": "f2_mid",       "kind": "sf", "ckpt": "ego_ft320/train_dir/f2_aggr_mid/checkpoint_p0/milestones/checkpoint_000273736_1121222656.pth",      "weight": 0.08, "eps": 0.03, "frags10": 2.5},
+ {"name": "f2_late_b",    "kind": "sf", "ckpt": "ego_ft320/train_dir/f2_aggr_late_b/checkpoint_p0/milestones/checkpoint_000806846_3304841216.pth",   "weight": 0.06, "eps": 0.03, "frags10": 2.6},
+ {"name": "f2_early",     "kind": "sf", "ckpt": "ego_ft320/train_dir/f2_aggr_early/checkpoint_p0/milestones/checkpoint_000111037_454807552.pth",    "weight": 0.06, "eps": 0.03, "frags10": 0.3},
+ {"name": "f0_late",      "kind": "sf", "ckpt": "ego_ft320/train_dir/f0_default_late/checkpoint_p0/milestones/checkpoint_000960788_3935387648.pth",  "weight": 0.06, "eps": 0.05, "frags10": -0.1},
+ {"name": "f0_early",     "kind": "sf", "ckpt": "ego_ft320/train_dir/f0_default_early/checkpoint_p0/milestones/checkpoint_000138191_566030336.pth", "weight": 0.04, "eps": 0.05, "frags10": 0.1},
+ {"name": "f3_survivor",  "kind": "sf", "ckpt": "ego_ft320/train_dir/f3_survivor_late/checkpoint_p0/milestones/checkpoint_000872037_3571863552.pth", "weight": 0.06, "eps": 0.05, "frags10": -0.1},
+ {"name": "f4_s1",        "kind": "sf", "ckpt": "ego_ft320/train_dir/f4_s1_late/checkpoint_p0/milestones/checkpoint_000980312_4015357952.pth",       "weight": 0.06, "eps": 0.05, "frags10": -0.1},
+ {"name": "f5_s2",        "kind": "sf", "ckpt": "ego_ft320/train_dir/f5_s2_late/checkpoint_p0/milestones/checkpoint_001047414_4290207744.pth",       "weight": 0.06, "eps": 0.05, "frags10": 0.1},
+ {"name": "f6_explorer",  "kind": "sf", "ckpt": "ego_ft320/train_dir/f6_explorer_late/checkpoint_p0/milestones/checkpoint_000824013_3375157248.pth", "weight": 0.05, "eps": 0.05, "frags10": 0.8},
+ {"name": "f6_mid",       "kind": "sf", "ckpt": "ego_ft320/train_dir/f6_explorer_mid/checkpoint_p0/milestones/checkpoint_000302445_1238814720.pth",  "weight": 0.05, "eps": 0.05, "frags10": 1.2},
+ {"name": "f2_late_noisy","kind": "sf", "ckpt": "ego_ft320/train_dir/f2_aggr_late/checkpoint_p0/milestones/checkpoint_000840310_3441909760.pth",     "weight": 0.04, "eps": 0.15},
+ {"name": "heur_default", "kind": "scripted", "params": {}, "weight": 0.08, "frags10": 6.0},
+ {"name": "heur_aggr",    "kind": "scripted", "params": {"aggr": 1.0, "strafe": 0.8, "turn_noise": 0.05}, "weight": 0.06, "frags10": 9.3},
+ {"name": "heur_noisy",   "kind": "scripted", "params": {}, "weight": 0.04, "eps": 0.15}
+]}

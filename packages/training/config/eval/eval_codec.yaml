@@ -1,0 +1,14 @@
+defaults:
+  - metrics/video_metrics@eval_pipeline.video_metrics
+  - _self_
+
+eval_pipeline:
+  _target_: training.validation.eval_pipeline.EvalCodecConfig
+  database_path: "eval_metrics.db"
+
+  # This will be automatically set
+  checkpoint: null
+  wandb_train_entity: null
+  wandb_train_project: null
+  wandb_train_group: null
+  wandb_train_id: null

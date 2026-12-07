@@ -1,0 +1,26 @@
+_target_: training.validation.eval_pipeline.VideoMetricsConfig
+
+# Full config
+# If null, falls back to the training run's `test_webdataset_index`.
+index_path: null
+max_num_samples: 2048  # Maximum number of validation samples to use
+num_frames_for_fid: 3  # For FID, we extract `num_frames_for_fid` from each video
+per_device_batch_size: 16  # Batch size per GPU to perform video generation
+seed: 42
+
+# resources
+num_nodes: 1
+num_cpus_per_gpu: 18
+num_gpus: 8
+
+# will be auto-overriden
+checkpoint: null
+output_dir: null
+database_path: null
+wandb_train_entity: null
+wandb_train_project: null
+wandb_train_group: null
+wandb_train_id: null
+wandb_train_steps: 0
+wandb_run_name: null
+wandb_mode: ${oc.env:WANDB_MODE,offline}

@@ -1,0 +1,126 @@
+{
+ "host": "compute_node",
+ "cpu_model": "Intel(R) Xeon(R) Platinum 8480CL",
+ "core": 40,
+ "n_cpus_visible": 224,
+ "loadavg_start": [
+  21.09228515625,
+  24.88134765625,
+  20.41015625
+ ],
+ "cells": {
+  "all_normal/20fps": {
+   "n": 10,
+   "simulate_median_s": 0.7918662102892995,
+   "write_median_s": 0.27344881603494287,
+   "total_median_s": 1.0661038598045707,
+   "total_iqr_s": [
+    1.0585801396518946,
+    1.0757584357634187
+   ],
+   "realtime_factor": 281.39847468050016,
+   "frames": 6000
+  },
+  "all_normal/sim120_rec20": {
+   "n": 5,
+   "simulate_median_s": 4.130298854783177,
+   "write_median_s": 0.28012371249496937,
+   "total_median_s": 4.418087330646813,
+   "total_iqr_s": [
+    4.403853441122919,
+    4.5782073102891445
+   ],
+   "realtime_factor": 67.90268673934965,
+   "frames": 6000
+  },
+  "all_normal/sim120_rec60": {
+   "n": 5,
+   "simulate_median_s": 4.630972373299301,
+   "write_median_s": 0.8172220019623637,
+   "total_median_s": 5.45486556366086,
+   "total_iqr_s": [
+    5.386148548685014,
+    5.5910067786462605
+   ],
+   "realtime_factor": 54.996772422502104,
+   "frames": 18000
+  },
+  "zoo2_lobby/20fps": {
+   "n": 10,
+   "simulate_median_s": 0.9716474893502891,
+   "write_median_s": 0.2840513866394758,
+   "total_median_s": 1.256169706583023,
+   "total_iqr_s": [
+    1.2097748196683824,
+    1.3237493627239019
+   ],
+   "realtime_factor": 238.82123444613757,
+   "frames": 6000
+  },
+  "zoo2_lobby/sim120_rec20": {
+   "n": 5,
+   "simulate_median_s": 4.9428044045343995,
+   "write_median_s": 0.28534059692174196,
+   "total_median_s": 5.223536370322108,
+   "total_iqr_s": [
+    5.064661979675293,
+    5.458104435354471
+   ],
+   "realtime_factor": 57.432355923559996,
+   "frames": 6000
+  },
+  "zoo2_lobby/sim120_rec60": {
+   "n": 5,
+   "simulate_median_s": 5.1539126532152295,
+   "write_median_s": 0.7919725151732564,
+   "total_median_s": 5.898930144496262,
+   "total_iqr_s": [
+    5.88044529594481,
+    6.228522070683539
+   ],
+   "realtime_factor": 50.85667954212033,
+   "frames": 18000
+  },
+  "zoo2_bedlam/20fps": {
+   "n": 10,
+   "simulate_median_s": 0.8280803868547082,
+   "write_median_s": 0.27894316194579005,
+   "total_median_s": 1.105107746552676,
+   "total_iqr_s": [
+    1.0832296200096607,
+    1.1283933846279979
+   ],
+   "realtime_factor": 271.4667424383132,
+   "frames": 6000
+  },
+  "zoo2_bedlam/sim120_rec20": {
+   "n": 5,
+   "simulate_median_s": 4.29543939139694,
+   "write_median_s": 0.28058591671288013,
+   "total_median_s": 4.5883403941988945,
+   "total_iqr_s": [
+    4.534624924417585,
+    4.755265961866826
+   ],
+   "realtime_factor": 65.38311769093993,
+   "frames": 6000
+  },
+  "zoo2_bedlam/sim120_rec60": {
+   "n": 5,
+   "simulate_median_s": 4.725504280999303,
+   "write_median_s": 0.8069894621148705,
+   "total_median_s": 5.54852569103241,
+   "total_iqr_s": [
+    5.517579913139343,
+    5.823551457375288
+   ],
+   "realtime_factor": 54.068416856186396,
+   "frames": 18000
+  }
+ },
+ "loadavg_end": [
+  23.26708984375,
+  24.30126953125,
+  21.01513671875
+ ]
+}

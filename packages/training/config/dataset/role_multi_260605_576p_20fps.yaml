@@ -1,0 +1,31 @@
+# Rocket League *multiplayer* data (4 perspectives per match)
+defaults:
+  - /actions@actions: rocket_league_v2
+  - _self_
+
+n_players: 4
+
+# Arenas in the data, in a fixed order: a clip's map_id is its arena's index in this list.
+maps:
+  - CHN_Stadium_P
+  - cs_p
+  - outlaw_p
+
+train_webdataset_index: "${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_train_label_v4/index.json"
+test_webdataset_index: "${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_test_label_v4/index.json"
+
+# Precomputed codec latents (scripts/precompute_renderer_latents.py), one sidecar shard per
+# video shard. When set, the renderer trains and validates on them instead of encoding video.
+train_latents_dir: null
+test_latents_dir: null
+
+with_audio: false # unread (no loader reads audio); kept as the saved run configs have it
+
+# Cut goal replays (~24% of frames): their physical state is frozen at the goal while the video
+# plays replay footage, so state and pixels disagree. The timeline is compacted as if the replay
+# never happened.
+omit_replays: true
+
+actions:
+  target_fps: 20  # Override from the default 30 fps
+  # The rest of the action config is set via `/actions@actions` above

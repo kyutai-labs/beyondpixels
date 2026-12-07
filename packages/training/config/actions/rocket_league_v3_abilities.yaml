@@ -1,0 +1,45 @@
+# Rocket League keybinds PLUS the two invented ability keys rlsynth emits.
+#
+# Identical to rocket_league_v2 for its first 19 keys, in the same order, so an index means
+# the same thing in both and a v2 checkpoint's action embedding stays valid. The two extra
+# keys are appended, never inserted.
+#
+# MagnetKey and HoverKey do not exist on a keyboard and are absent from every real export by
+# construction, so they cannot collide with a measured binding. They fire only in the
+# ground_truth_magnet / ground_truth_hover worlds; in any other world they are always 0.
+#
+# Use this when training on rlsynth ability worlds. Under rocket_league_v2 a loader drops the
+# unknown key, so the same shards remain readable, just with the ability invisible.
+
+target_fps: 30  # overridden to 20 by the dataset config
+valid_keys:
+  - W            # throttle / forward (ground) / pitch down (air)  (44.47%)
+  - A            # steer left (ground) / yaw left (air)            (17.82%)
+  - S            # reverse / brake (ground) / pitch up (air)        (7.95%)
+  - D            # steer right (ground) / yaw right (air)          (17.37%)
+  - Q            # air roll left                                    (1.89%)
+  - E            # air roll right                                   (2.22%)
+  - Space        # ball cam (toggle)                                (2.27%)
+  - LShiftKey    # powerslide (handbrake; doubles as air roll)      (4.23%)
+  - LControlKey  # no default RL binding (player-bound)             (0.16%)
+  - LButton      # boost (default LMB)                             (20.72%)
+  - RButton      # jump (default RMB)                               (4.97%)
+  - Tab          # scoreboard (hold)                                (1.74%)
+  - XButton2     # camera swivel (thumb button 2)                   (0.25%)
+  - MButton      # rear view / look back (MMB)                      (0.15%)
+  - Back         # no default RL binding                            (0.15%)
+  - D1           # quick chat 1 (number key 1)                      (0.13%)
+  - XButton1     # camera swivel (thumb button 1)                   (0.08%)
+  - C            # no default RL binding                            (0.08%)
+  - D2           # quick chat 2 (number key 2)                      (0.05%)
+  - MagnetKey    # rlsynth: dragging the ball toward the car   (magnet world only)
+  - HoverKey     # rlsynth: holding the car in the air          (hover world only)
+  # Next-most-common keys measured but omitted (bump the cutoff to add):
+  #   WheelDown  (0.06%)  mouse wheel down
+  #   Right      (0.06%)  arrow right
+  #   Escape     (0.05%)  pause / menu
+  #   Left       (0.04%)  arrow left
+  #   D3         (0.04%)  quick chat 3 (number key 3)
+  #   R          (0.04%)  no default RL binding
+  #   K          (0.04%)  no default RL binding
+  #   Up         (0.04%)  arrow up

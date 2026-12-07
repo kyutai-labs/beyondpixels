@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+_vizdoom*
+.venv-sf/
+hf_ckpt/

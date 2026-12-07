@@ -1,0 +1,370 @@
+"""The codec's ViT video decoder (ViTok-v2 style).
+
+Each :class:`SpaceTimeBlock` factorises attention into bidirectional spatial self-attention
+within a frame and causal temporal self-attention across frames, so the decoder stays causal in
+time while behaving like a ViT in space. :class:`ml_utils.attention.SelfAttention` provides the
+QK-norm, GQA and RoPE; this adds the strided-conv lift from the latent grid, axial 2D + causal
+1D RoPE frequencies, LayerScale and the patch unembedding.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+import torch
+from einops import rearrange
+from pydantic import BaseModel, ConfigDict, Field
+from torch import Tensor, nn
+
+from ml_utils.attention import SelfAttention, SelfAttentionConfig
+from ml_utils.utils import FeedForward, ImageConfig, init_weights
+
+
+class StridedConvBottleneckConfig(BaseModel):
+    """kxk Conv2d (encoder) / ConvTranspose2d (decoder), kernel_size = stride.
+
+    Encoder side: ``noise_tau > 0`` adds train-time Gaussian noise sigma ~ U(0, noise_tau) per
+    frame to the latent (RAEv2 regulariser). Decoder ignores noise_tau.
+
+    ``temporal_stride > 1`` switches the encoder to a 3D conv; pair with
+    ``decoder.patch_size_t = temporal_stride``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    stride: int = 2
+    temporal_stride: int = 1
+    noise_tau: float = 0.0
+
+
+class ViTDecoderConfig(BaseModel):
+    """ViT video decoder; ``bottleneck`` is the kxk ``nn.ConvTranspose2d`` lifting the latent to
+    the ViT's grid (e.g. /32 latent -> /16 grid with stride=2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    video: ImageConfig
+    out_channels: int = 3
+    latent_dim: int = 32
+    patch_size: int = 32
+    patch_size_t: int = 1
+    is_causal: bool = True
+    activation_checkpointing: bool = False
+    # Checkpoint every n-th block only (1 = all of them): trades activation memory for less
+    # recompute in the backward pass.
+    activation_checkpointing_every: int = Field(default=1, ge=1)
+    eps: float = 1e-6
+
+    bottleneck: StridedConvBottleneckConfig = Field(default_factory=StridedConvBottleneckConfig)
+
+    vit_width: int = 1024
+    vit_depth: int = 24
+    vit_num_heads: int = 16
+    vit_num_kv_heads: int | None = None
+    mlp_dim_multiplier: int = 4
+    layerscale_init: float = 1e-4
+    rope_theta_spatial: float = 100.0
+    rope_theta_temporal: float = 64.0
+    qk_norm: Literal["rmsnorm", "layernorm"] = "rmsnorm"
+
+
+def _rope_cos_sin(positions: Tensor, dim: int, theta: float) -> tuple[Tensor, Tensor]:
+    """1D RoPE cos/sin for a set of positions.
+
+    Returns ``(cos, sin)`` each of shape ``(len(positions), dim)``, with consecutive pairs
+    repeated to match :func:`ml_utils.attention.apply_rotary_emb`.
+    """
+    assert dim % 2 == 0, f"RoPE dim must be even, got {dim}"
+    k = torch.arange(dim // 2, dtype=torch.float32, device=positions.device)
+    inv_freq = theta ** (-2.0 * k / dim)  # (dim // 2,)
+    freqs = positions.float()[:, None] * inv_freq[None, :]  # (N, dim // 2)
+    cos = freqs.cos().repeat_interleave(2, dim=-1)  # (N, dim)
+    sin = freqs.sin().repeat_interleave(2, dim=-1)
+    return cos, sin
+
+
+def temporal_rope(num_frames: int, head_dim: int, theta: float, device: torch.device):
+    """Causal 1D RoPE over the time axis. Shape ``(T, head_dim)``."""
+    positions = torch.arange(num_frames, device=device)
+    return _rope_cos_sin(positions, head_dim, theta)
+
+
+def spatial_rope(height: int, width: int, head_dim: int, theta: float, device: torch.device):
+    """Axial 2D RoPE over a ``height x width`` grid. Shape ``(height * width, head_dim)``.
+
+    Half of ``head_dim`` encodes the row position, the other half the column position.
+    """
+    assert head_dim % 4 == 0, f"2D RoPE needs head_dim divisible by 4, got {head_dim}"
+    half = head_dim // 2
+    rows = torch.arange(height, device=device).repeat_interleave(width)  # (h*w,)
+    cols = torch.arange(width, device=device).repeat(height)  # (h*w,)
+    cos_h, sin_h = _rope_cos_sin(rows, half, theta)
+    cos_w, sin_w = _rope_cos_sin(cols, half, theta)
+    cos = torch.cat([cos_h, cos_w], dim=-1)  # (h*w, head_dim)
+    sin = torch.cat([sin_h, sin_w], dim=-1)
+    return cos, sin
+
+
+class LayerScale(nn.Module):
+    def __init__(self, dim: int, init: float = 1e-4):
+        super().__init__()
+        self.gamma = nn.Parameter(init * torch.ones(dim))
+
+    def forward(self, x: Tensor) -> Tensor:
+        return x * self.gamma
+
+
+class SpaceTimeBlock(nn.Module):
+    """Pre-norm transformer block: spatial (bidirectional) attn, temporal (causal) attn, MLP.
+
+    Operates on tokens shaped ``(B, T, H, W, C)``. Spatial attention is over the ``H*W`` tokens
+    within each frame; temporal attention is over the ``T`` frames (causal when ``causal=True``).
+    """
+
+    def __init__(
+        self,
+        dim: int,
+        num_heads: int,
+        num_kv_heads: int | None,
+        causal: bool,
+        mlp_dim_multiplier: int,
+        layerscale_init: float,
+        eps: float,
+        qk_norm: Literal["rmsnorm", "layernorm"] = "rmsnorm",
+    ):
+        super().__init__()
+        attn_config = SelfAttentionConfig(
+            embed_dim=dim, num_heads=num_heads, num_kv_heads=num_kv_heads, qk_norm=qk_norm
+        )
+        self.space_norm = nn.LayerNorm(dim, eps=eps)
+        self.space_attn = SelfAttention(attn_config, causal=False)
+        self.space_ls = LayerScale(dim, layerscale_init)
+
+        self.time_norm = nn.LayerNorm(dim, eps=eps)
+        self.time_attn = SelfAttention(attn_config, causal=causal)
+        self.time_ls = LayerScale(dim, layerscale_init)
+
+        self.mlp_norm = nn.LayerNorm(dim, eps=eps)
+        self.mlp = FeedForward(dim, dim_multiplier=mlp_dim_multiplier)
+        self.mlp_ls = LayerScale(dim, layerscale_init)
+
+    def forward(
+        self,
+        x: Tensor,
+        rope_spatial: tuple[Tensor, Tensor],
+        rope_temporal: tuple[Tensor, Tensor],
+        kv_cache: tuple[Tensor, Tensor] | None = None,
+        return_kv: bool = False,
+    ) -> Tensor | tuple[Tensor, tuple[Tensor, Tensor] | None]:
+        # With kv_cache (past frames' temporal keys/values, (b h w, t_past, kv_heads, d)), x
+        # must be a single frame and rope_temporal must cover past + current positions -
+        # SelfAttention's contract. return_kv hands back this call's keys/values to cache.
+        b, t, h, w, _ = x.shape
+
+        xs = rearrange(x, "b t h w c -> (b t) (h w) c")
+        xs = xs + self.space_ls(self.space_attn(self.space_norm(xs), rotary_emb=rope_spatial))
+
+        xt = rearrange(xs, "(b t) (h w) c -> (b h w) t c", b=b, t=t, h=h, w=w)
+        yt = self.time_attn(
+            self.time_norm(xt), rotary_emb=rope_temporal, kv_cache=kv_cache, return_kv=return_kv
+        )
+        to_cache = None
+        if return_kv:
+            yt, to_cache = yt
+        xt = xt + self.time_ls(yt)
+
+        x = rearrange(xt, "(b h w) t c -> b t h w c", b=b, h=h, w=w)
+        x = x + self.mlp_ls(self.mlp(self.mlp_norm(x)))
+        return (x, to_cache) if return_kv else x
+
+
+class PatchUnembed(nn.Module):
+    """Project tokens to per-patch pixels and fold back into frames.
+
+    ``(B, T, H//p, W//p, width) -> (B, T * patch_size_t, out_channels, H, W)``.
+    """
+
+    def __init__(self, out_channels: int, patch_size: int, width: int, patch_size_t: int = 1):
+        super().__init__()
+        self.patch_size = patch_size
+        self.patch_size_t = patch_size_t
+        self.out_channels = out_channels
+        self.proj = nn.Linear(width, out_channels * patch_size_t * patch_size * patch_size)
+
+    def forward(self, x: Tensor) -> Tensor:
+        x = self.proj(x)
+        return rearrange(
+            x,
+            "b t h w (c pt p1 p2) -> b (t pt) c (h p1) (w p2)",
+            c=self.out_channels,
+            pt=self.patch_size_t,
+            p1=self.patch_size,
+            p2=self.patch_size,
+        )
+
+
+def _build_vit_blocks(
+    width: int,
+    depth: int,
+    num_heads: int,
+    num_kv_heads: int | None,
+    is_causal: bool,
+    mlp_dim_multiplier: int,
+    layerscale_init: float,
+    eps: float,
+    qk_norm: Literal["rmsnorm", "layernorm"],
+) -> nn.ModuleList:
+    return nn.ModuleList(
+        [
+            SpaceTimeBlock(
+                dim=width,
+                num_heads=num_heads,
+                num_kv_heads=num_kv_heads,
+                causal=is_causal,
+                mlp_dim_multiplier=mlp_dim_multiplier,
+                layerscale_init=layerscale_init,
+                eps=eps,
+                qk_norm=qk_norm,
+            )
+            for _ in range(depth)
+        ]
+    )
+
+
+def _apply_vit_blocks(
+    blocks: nn.ModuleList,
+    x: Tensor,
+    rope_spatial: tuple[Tensor, Tensor],
+    rope_temporal: tuple[Tensor, Tensor],
+    activation_checkpointing: bool,
+    training: bool,
+    checkpoint_every: int = 1,
+) -> Tensor:
+    for i, block in enumerate(blocks):
+        if training and activation_checkpointing and i % checkpoint_every == 0:
+            x = torch.utils.checkpoint.checkpoint(
+                block, x, rope_spatial, rope_temporal, use_reentrant=False
+            )
+        else:
+            x = block(x, rope_spatial, rope_temporal)
+    return x
+
+
+class ViTVideoDecoder(nn.Module):
+    """Causal-video ViT decoder: a kxk strided ConvTranspose2d lifts the latent grid (e.g. /32
+    up to /16), then space-time blocks and a per-patch pixel head."""
+
+    def __init__(self, config: ViTDecoderConfig) -> None:
+        super().__init__()
+        self.config = config
+        width = config.vit_width
+        self.head_dim = width // config.vit_num_heads
+
+        self.from_latent = nn.ConvTranspose2d(
+            config.latent_dim,
+            width,
+            kernel_size=config.bottleneck.stride,
+            stride=config.bottleneck.stride,
+            bias=True,
+        )
+        self.blocks = _build_vit_blocks(
+            width,
+            config.vit_depth,
+            config.vit_num_heads,
+            config.vit_num_kv_heads,
+            config.is_causal,
+            config.mlp_dim_multiplier,
+            config.layerscale_init,
+            config.eps,
+            config.qk_norm,
+        )
+        self.norm_out = nn.LayerNorm(width, eps=config.eps)
+        self.patch_unembed = PatchUnembed(
+            config.out_channels, config.patch_size, width, patch_size_t=config.patch_size_t
+        )
+
+        self.apply(init_weights)
+
+    @property
+    def last_layer_weight(self) -> torch.nn.Parameter:
+        return self.patch_unembed.proj.weight
+
+    def _embed(self, z: Tensor) -> Tensor:
+        # Lift channels-first, then back to channels-last for the ViT blocks.
+        b, t = z.shape[:2]
+        x = self.from_latent(rearrange(z, "b t c h w -> (b t) c h w"))
+        return rearrange(x, "(b t) c h w -> b t h w c", b=b, t=t)
+
+    def _rope(
+        self, x: Tensor, n_frames: int
+    ) -> tuple[tuple[Tensor, Tensor], tuple[Tensor, Tensor]]:
+        h, w = x.shape[2:4]
+        return (
+            spatial_rope(h, w, self.head_dim, self.config.rope_theta_spatial, x.device),
+            temporal_rope(n_frames, self.head_dim, self.config.rope_theta_temporal, x.device),
+        )
+
+    def forward(self, z: Tensor, return_tokens: bool = False) -> Tensor | tuple[Tensor, Tensor]:
+        """With ``return_tokens``, also returns the normed tokens the patch unembedding reads, the
+        input of :attr:`last_layer_weight` (see :meth:`last_layer_weight_grad`)."""
+        x = self._embed(z)
+        rope_spatial, rope_temporal = self._rope(x, x.shape[1])
+        x = _apply_vit_blocks(
+            self.blocks,
+            x,
+            rope_spatial,
+            rope_temporal,
+            self.config.activation_checkpointing,
+            self.training,
+            self.config.activation_checkpointing_every,
+        )
+        x = self.norm_out(x)
+        video = torch.tanh(self.patch_unembed(x))
+        return (video, x) if return_tokens else video
+
+    def last_layer_weight_grad(self, video: Tensor, grad_video: Tensor, tokens: Tensor) -> Tensor:
+        """d loss / d :attr:`last_layer_weight` from d loss / d ``video``, without autograd.
+
+        The output head is ``tanh(Linear(tokens))`` followed by unpatchify, so the weight's
+        gradient is the pre-tanh gradient, re-patchified, contracted with the tokens.
+        """
+        grad_pre = rearrange(
+            grad_video.float() * (1 - video.float() ** 2),
+            "b (t pt) c (h p1) (w p2) -> (b t h w) (c pt p1 p2)",
+            pt=self.config.patch_size_t,
+            p1=self.config.patch_size,
+            p2=self.config.patch_size,
+        )
+        return grad_pre.T @ rearrange(tokens, "b t h w c -> (b t h w) c").float()
+
+    def forward_streaming(
+        self,
+        z: Tensor,
+        kv_caches: list[tuple[Tensor, Tensor] | None] | None = None,
+        return_kv: bool = False,
+    ) -> tuple[Tensor, list[tuple[Tensor, Tensor] | None] | None]:
+        """Decode with a per-block temporal kv-cache, the way the renderer backbone streams.
+
+        With kv_caches set, z must be the single latent frame that follows the cached ones;
+        the returned caches hold only this call's frames. Temporal positions count from the
+        cache start, so a caller keeping a sliding window gets a receptive field of that
+        window at every layer (unlike re-decoding the window, whose first frame sees nothing).
+        """
+        x = self._embed(z)
+        cached = 0
+        for cache in kv_caches or []:  # a plain loop: `next` on a generator breaks compiled graphs
+            if cache is not None:
+                cached = cache[0].shape[1]
+                break
+        rope_spatial, rope_temporal = self._rope(x, cached + x.shape[1])
+        new_caches: list[tuple[Tensor, Tensor] | None] = []
+        for i, block in enumerate(self.blocks):
+            x, to_cache = block(
+                x,
+                rope_spatial,
+                rope_temporal,
+                kv_cache=kv_caches[i] if kv_caches is not None else None,
+                return_kv=True,
+            )
+            new_caches.append(to_cache)
+        x = self.norm_out(x)
+        return torch.tanh(self.patch_unembed(x)), new_caches if return_kv else None

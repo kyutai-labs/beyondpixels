@@ -1,0 +1,20 @@
+{
+ "versions": {
+  "rocketsim": "2.2.1",
+  "rlsynth": "0.1.0",
+  "numpy": "2.5.1",
+  "repo_commit": null
+ },
+ "corpus_tars": null,
+ "seconds": {
+  "dump_consts": 0.005531382979825139,
+  "probe_rocketsim": 0.19985755399102345,
+  "probe_rlsynth": 0.08335904701380059,
+  "compare": 0.006323884997982532,
+  "rate_control": 0.0065028840326704085,
+  "random_rollouts": 1.5416926640318707,
+  "leak_check": 1.0993472289992496,
+  "followup": 0.0674012569943443,
+  "spin_check": 0.023350100964307785
+ }
+}

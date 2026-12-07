@@ -1,0 +1,37 @@
+# The dataset side of Figure 5, right: five transition models that differ ONLY in
+# `train_webdataset_index` (RoSc, SynthRoSc, SynthZoo, RoSc + SynthRoSc, RoSc + SynthZoo; see
+# sweeps/paper/fig4_policy_train.py). Everything here is held fixed across all five.
+#
+# THE ACTION VOCABULARY IS THE 21-KEY SUPERSET for every arm, including RoSc. The corpus never
+# presses `MagnetKey` or `HoverKey`, so those two columns are always zero in it; two dead input
+# dimensions buy one shared vocabulary, so an action index means the same key in every arm.
+#
+# THE VALIDATION SPLIT IS THE RECORDED CORPUS for every arm. Scoring each model on all three
+# sources is the cross-evaluation's job (sweeps/paper/fig4_cross_eval.py).
+defaults:
+  - /actions@actions: rocket_league_v3_abilities
+  - _self_
+
+n_players: 4
+
+maps:
+  - CHN_Stadium_P
+  - cs_p
+  - outlaw_p
+
+# Overridden per arm by the sweep. This default is the RoSc arm's data.
+train_webdataset_index: "${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_train_label_v4/index.json"
+test_webdataset_index: "${oc.env:DATA_ROOT,data}/role_multi_260605_576p_20fps_physics_test_label_v4/index.json"
+
+train_latents_dir: null
+test_latents_dir: null
+
+with_audio: false # unread (no loader reads audio); kept as the saved run configs have it
+
+# Held true for every arm. On the corpus it cuts the goal replays (their state is frozen at the
+# goal); RoLeSynth output has no replays, so the cut is a verified no-op there and no arm differs
+# in how its frames were selected.
+omit_replays: true
+
+actions:
+  target_fps: 20  # 20 fps data, overriding the action config's 30

@@ -1,0 +1,71 @@
+[project]
+name = "beyondpixels"
+requires-python = ">=3.12,<3.13"
+description = "Beyond Pixels: Grounding Video World Models with State-Centric Information"
+version = "0.0.0"
+readme = "README.md"
+dependencies = [
+    "fire",
+    "hydra-core",
+    "omegaconf",
+    "pyright",
+    "pytest>=9.0.2",
+    "rich",
+    "ruff",
+]
+
+# Install all subpackages
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+codec = { workspace = true }
+data = { workspace = true }
+training = { workspace = true }
+world_model = { workspace = true }
+physical_world_model = { workspace = true }
+neural_renderer = { workspace = true }
+dual_stream = { workspace = true }
+ml_utils = { workspace = true }
+rlsynth = { workspace = true }
+
+[tool.uv]
+default-groups = ["local_deps"]
+
+[dependency-groups]
+local_deps = [
+    "matplotlib",
+    "pre-commit>=4.5.0",
+    "launcheon @ git+https://github.com/kyutai-labs/launcheon@v1.0",
+]
+
+# RUFF formatting
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+ignore = [
+    "E731", # Allow assigning lambdas to variables
+]
+extend-select = ["I"] 
+
+[tool.ruff.lint.isort]
+# Define first-party packages for import sorting
+known-first-party = ["codec", "data", "training", "world_model", "physical_world_model", "neural_renderer", "dual_stream", "ml_utils", "rlsynth"]
+
+[tool.pyright]
+exclude = [
+    "**/__pycache__",
+    "**/.*",
+]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+useLibraryCodeForTypes  = false
+reportTypedDictNotRequiredAccess = false
+reportMissingParameterType = true 
+
+# Pytest configuration
+[tool.pytest.ini_options]
+testpaths = ["packages/*/tests"]
+python_files = ["test_*.py"]

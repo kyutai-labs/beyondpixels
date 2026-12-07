@@ -1,0 +1,206 @@
+{
+ "rl_like": {
+  "gravity": {
+   "truth": -650.0,
+   "estimate": -644.0541794351685,
+   "ci95": [
+    -644.3021680380085,
+    -643.8133458323371
+   ],
+   "rel_err_pct": 0.9147416253586891,
+   "truth_in_ci": false,
+   "n_events": 4106
+  },
+  "gravity_dragcorr": {
+   "truth": -650.0,
+   "estimate": -649.9663173956272,
+   "ci95": [
+    -649.9669414891553,
+    -649.9656367242159
+   ],
+   "rel_err_pct": 0.005181939134270299,
+   "truth_in_ci": false,
+   "n_events": 4106
+  },
+  "air_drag": {
+   "truth": 0.0305,
+   "estimate": 0.030477141961455345,
+   "ci95": [
+    0.030477141961455345,
+    0.030477141961455345
+   ],
+   "rel_err_pct": -0.07494438867099731,
+   "truth_in_ci": false,
+   "n_events": 117116
+  },
+  "floor_restitution": {
+   "truth": 0.6,
+   "estimate": 0.6004937291145325,
+   "ci95": [
+    0.6004794090986252,
+    0.6005072593688965
+   ],
+   "rel_err_pct": 0.0822881857554155,
+   "truth_in_ci": false,
+   "n_events": 4248
+  },
+  "wall_restitution": {
+   "truth": 0.6,
+   "estimate": 0.5999999642372131,
+   "ci95": [
+    0.5999999642372131,
+    0.5999999642372131
+   ],
+   "rel_err_pct": -5.96046447383832e-06,
+   "truth_in_ci": false,
+   "n_events": 682
+  },
+  "boost_accel": {
+   "truth": 991.67,
+   "estimate": 991.6699829101562,
+   "ci95": [
+    909.0308227539062,
+    991.6699829101562
+   ],
+   "rel_err_pct": -1.7233397913693808e-06,
+   "truth_in_ci": false,
+   "n_events": null
+  },
+  "throttle_top_speed": {
+   "truth": 1410.0,
+   "estimate": 1407.775634765625,
+   "ci95": [
+    1407.7267852783202,
+    1407.809326171875
+   ],
+   "rel_err_pct": -0.15775639960106383,
+   "truth_in_ci": false,
+   "n_events": 33748
+  },
+  "jump_vz": {
+   "truth": 283.75,
+   "estimate": 283.6800537109375,
+   "ci95": [
+    283.37632141113284,
+    284.0185241699219
+   ],
+   "rel_err_pct": -0.024650674559471366,
+   "truth_in_ci": true,
+   "n_events": 9830
+  },
+  "boost_drain": {
+   "truth": 0.3333333333333333,
+   "estimate": 0.3333314186568782,
+   "ci95": [
+    0.3333303575366405,
+    0.33333254073642615
+   ],
+   "rel_err_pct": -0.0005744029365317704,
+   "truth_in_ci": false,
+   "n_events": 102406
+  },
+  "_impulse_jump_vz": 300.0
+ },
+ "shifted": {
+  "gravity": {
+   "truth": -600.0,
+   "estimate": -590.5088767246493,
+   "ci95": [
+    -590.9137078111586,
+    -590.1054830389256
+   ],
+   "rel_err_pct": 1.5818538792251122,
+   "truth_in_ci": false,
+   "n_events": 3965
+  },
+  "gravity_dragcorr": {
+   "truth": -600.0,
+   "estimate": -599.9352784331822,
+   "ci95": [
+    -599.9367546529697,
+    -599.9334422266163
+   ],
+   "rel_err_pct": 0.01078692780295872,
+   "truth_in_ci": false,
+   "n_events": 3965
+  },
+  "air_drag": {
+   "truth": 0.045,
+   "estimate": 0.04495025426149368,
+   "ci95": [
+    0.04495025426149368,
+    0.04495025426149368
+   ],
+   "rel_err_pct": -0.11054608556958995,
+   "truth_in_ci": false,
+   "n_events": 110979
+  },
+  "floor_restitution": {
+   "truth": 0.52,
+   "estimate": 0.5207800269126892,
+   "ci95": [
+    0.5207171231508255,
+    0.5208519712090492
+   ],
+   "rel_err_pct": 0.15000517551715215,
+   "truth_in_ci": false,
+   "n_events": 3888
+  },
+  "wall_restitution": {
+   "truth": 0.68,
+   "estimate": 0.6795071363449097,
+   "ci95": [
+    0.6795071363449097,
+    0.6795071363449097
+   ],
+   "rel_err_pct": -0.07247994927799718,
+   "truth_in_ci": false,
+   "n_events": 589
+  },
+  "boost_accel": {
+   "truth": 1200.0,
+   "estimate": 1200.0,
+   "ci95": [
+    1100.0,
+    1200.0
+   ],
+   "rel_err_pct": 0.0,
+   "truth_in_ci": true,
+   "n_events": null
+  },
+  "throttle_top_speed": {
+   "truth": 1250.0,
+   "estimate": 1247.859619140625,
+   "ci95": [
+    1247.8138885498047,
+    1247.9012817382813
+   ],
+   "rel_err_pct": -0.17123046875,
+   "truth_in_ci": false,
+   "n_events": 14224
+  },
+  "jump_vz": {
+   "truth": 405.0,
+   "estimate": 404.770751953125,
+   "ci95": [
+    404.42206420898435,
+    405.0656143188477
+   ],
+   "rel_err_pct": -0.05660445601851852,
+   "truth_in_ci": true,
+   "n_events": 8962
+  },
+  "boost_drain": {
+   "truth": 0.27,
+   "estimate": 0.26999426178648916,
+   "ci95": [
+    0.2699928821605767,
+    0.269995951774771
+   ],
+   "rel_err_pct": -0.0021252642632788956,
+   "truth_in_ci": false,
+   "n_events": 119433
+  },
+  "_impulse_jump_vz": 420.0
+ }
+}
